@@ -95,6 +95,8 @@ import com.hegocre.nextcloudpasswords.ui.theme.favoriteColor
 import com.hegocre.nextcloudpasswords.ui.viewmodels.PasswordsViewModel
 import com.hegocre.nextcloudpasswords.data.otp.OTP
 import com.hegocre.nextcloudpasswords.data.otp.OTP.Companion.formatOtp
+import com.hegocre.nextcloudpasswords.data.share.Share
+import com.hegocre.nextcloudpasswords.data.share.ShareUser
 import com.hegocre.nextcloudpasswords.utils.common.copyToClipboard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -139,7 +141,7 @@ fun PasswordDetailsHost(
                 keychain = keychain,
                 sessionOpen = sessionOpen,
                 navController = navController,
-                visiblePassword = visiblePassword,
+                visiblePasswordId = visiblePassword,
                 onDismiss = onDismiss,
                 modifier = contentModifier
             )
@@ -157,7 +159,7 @@ fun PasswordDetailsHost(
                 keychain = keychain,
                 sessionOpen = sessionOpen,
                 navController = navController,
-                visiblePassword = visiblePassword,
+                visiblePasswordId = visiblePassword,
                 onDismiss = {
                     coroutineScope.launch {
                         modalSheetState.hide()
@@ -179,7 +181,7 @@ fun PasswordDetailsContent(
     keychain: CSEv1Keychain?,
     sessionOpen: Boolean,
     navController: NavHostController,
-    visiblePassword: String?,
+    visiblePasswordId: String?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -188,14 +190,15 @@ fun PasswordDetailsContent(
     if (passwordsDecryptionState.isLoading || folderDecryptionState.isLoading) return
     val passwords = passwordsDecryptionState.decryptedList
     val folders = folderDecryptionState.decryptedList
+    val shares by passwordsViewModel.shares.collectAsState()
 
-    val foundPassword = remember(passwords, visiblePassword) {
-        passwords.find { it.id == visiblePassword }
+    val foundPassword = remember(passwords, visiblePasswordId) {
+        passwords.find { it.id == visiblePasswordId }
     }
     if (foundPassword == null) {
-        LaunchedEffect(visiblePassword) {
-            if (visiblePassword != null) {
-                passwordsViewModel.clearVisiblePasswordIf(visiblePassword)
+        LaunchedEffect(visiblePasswordId) {
+            if (visiblePasswordId != null) {
+                passwordsViewModel.clearVisiblePasswordIf(visiblePasswordId)
             }
         }
         return
@@ -216,6 +219,9 @@ fun PasswordDetailsContent(
             add(baseFolderName)
         }
     }
+    val shareInfo = remember(shares, visiblePasswordId) {
+        shares.find { it.password == visiblePasswordId }
+    }
 
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -228,6 +234,7 @@ fun PasswordDetailsContent(
         PasswordItemContent(
             password = foundPassword,
             passwordFolderPath = passwordFolderPath,
+            shareInfo = shareInfo,
             onEditPassword = if (sessionOpen) {
                 {
                     onDismiss()
@@ -289,6 +296,7 @@ fun PasswordDetailsContent(
 fun PasswordItemContent(
     password: Password,
     passwordFolderPath: List<String>,
+    shareInfo: Share?,
     onEditPassword: (() -> Unit)?,
     onDeletePassword: (() -> Unit)?,
     onRestorePassword: (() -> Unit)?,
@@ -427,6 +435,12 @@ fun PasswordItemContent(
                         .padding(bottom = 16.dp)
                         .padding(horizontal = 16.dp)
                 )
+            }
+
+            shareInfo?.let { shareInfo ->
+                item(key = "${password.id}_shareInfo") {
+                    Text(text = "Shared by ${shareInfo.owner.name}")
+                }
             }
 
             if (password.username.isNotBlank()) {
@@ -1050,6 +1064,19 @@ fun PasswordItemPreview() {
                     updated = 0
                 ),
                 passwordFolderPath = listOf("Second", "Home"),
+                shareInfo = Share(
+                    id = "",
+                    created = 0,
+                    updated = 0,
+                    expires = null,
+                    editable = true,
+                    shareable = false,
+                    updatePending = false,
+                    password = "",
+                    owner = ShareUser("admin", "Admin"),
+                    receiver = ShareUser("admin2", "Admin2"),
+                    client = ""
+                ),
                 onEditPassword = {},
                 modifier = Modifier.padding(bottom = 16.dp),
                 updatePassword = { _, _, _, _ -> },
