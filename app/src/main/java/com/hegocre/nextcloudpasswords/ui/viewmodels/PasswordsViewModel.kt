@@ -27,6 +27,8 @@ import com.hegocre.nextcloudpasswords.data.password.Password
 import com.hegocre.nextcloudpasswords.data.password.PasswordController
 import com.hegocre.nextcloudpasswords.data.password.UpdatedPassword
 import com.hegocre.nextcloudpasswords.data.serversettings.ServerSettings
+import com.hegocre.nextcloudpasswords.data.share.Share
+import com.hegocre.nextcloudpasswords.data.share.ShareController
 import com.hegocre.nextcloudpasswords.data.user.UserController
 import com.hegocre.nextcloudpasswords.utils.security.AppLockHelper
 import com.hegocre.nextcloudpasswords.utils.crypto.ListDecryptionState
@@ -163,6 +165,13 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ListDecryptionState(isLoading = true)
     )
+
+    val shares: StateFlow<List<Share>> = ShareController.getInstance(getApplication()).getShares()
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = listOf()
+        )
 
     data class VaultLists(
         val passwords: List<Password> = emptyList(),
@@ -315,6 +324,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
                     coroutineScope {
                         launch { PasswordController.getInstance(getApplication()).syncPasswords() }
                         launch { FolderController.getInstance(getApplication()).syncFolders() }
+                        launch { ShareController.getInstance(getApplication()).syncShares() }
                     }
                 } finally {
                     _isRefreshing.emit(false)
