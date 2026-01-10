@@ -53,7 +53,11 @@ import kotlinx.coroutines.withContext
 class PasswordsViewModel(application: Application) : AndroidViewModel(application) {
     private val preferencesManager = PreferencesManager.getInstance(application)
 
-    private var masterPassword = MutableStateFlow(preferencesManager.getMasterPassword())
+    private val userController = UserController.getInstance(application)
+
+    // The account that the master password belongs to
+    private var masterPasswordGeneration = userController.accountGeneration
+    private var masterPassword: String? = userController.getMasterPassword()
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean>
@@ -72,8 +76,13 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     val masterPasswordInvalid: StateFlow<Boolean>
         get() = _masterPasswordInvalid.asStateFlow()
 
-    private val _clientDeauthorized = MutableStateFlow(false)
-    val clientDeauthorized: StateFlow<Boolean>
+    private val _clientDeauthorized = MutableStateFlow<Int?>(null)
+
+    /**
+     * The [UserController.accountGeneration] of the account whose access has been revoked by the
+     * server, or null if none has.
+     */
+    val clientDeauthorized: StateFlow<Int?>
         get() = _clientDeauthorized.asStateFlow()
 
     private val apiController = ApiController.getInstance(application)
@@ -96,7 +105,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         get() = apiController.serverSettings
 
     val server
-        get() = UserController.getInstance(getApplication()).getServer()
+        get() = userController.getServer()
 
     private val searchQuery = MutableStateFlow("")
 
@@ -254,74 +263,102 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
             application.registerReceiver(screenOffReceiver, screenLockFilter)
         }
 
-        openSession(masterPassword.value)
+        openSession()
     }
 
-    private fun openSession(password: String?) {
+    /**
+     * Opens a session with the known master password of the active account.
+     */
+    private fun openSession() {
+        val accountGeneration = userController.accountGeneration
+        if (masterPasswordGeneration != accountGeneration) {
+            // Another account has become active, never send it the password of the previous one
+            masterPasswordGeneration = accountGeneration
+            masterPassword = userController.getMasterPassword()
+        }
+        openSession(masterPassword, accountGeneration)
+    }
+
+    private fun openSession(password: String?, accountGeneration: Int) {
         viewModelScope.launch {
             _isRefreshing.emit(true)
             try {
                 apiController.closeSession()
-                if (apiController.openSession(password)) {
+                if (apiController.openSession(password, accountGeneration)) {
                     sync()
                     _showSessionOpenError.emit(true)
                     return@launch
                 }
                 _showSessionOpenError.emit(true)
-            } catch (_: PWDv1ChallengeMasterKeyNeededException) {
-                _needsMasterPassword.emit(true)
-            } catch (_: ClientDeauthorizedException) {
-                _clientDeauthorized.value = true
-            } catch (_: OkHttpRequest.Companion.LocalNetworkAccessPermissionRequiredException) {
-                _showLocalNetworkAccessDialog.emit(true)
-                _showSessionOpenError.emit(true)
-            } catch (e: CancellationException) {
-                throw e                       // never convert cancellation into "false"
-            }
-            catch (ex: Exception) {
-                when (ex) {
-                    is PWDv1ChallengeMasterKeyInvalidException, is PWDv1ChallengePasswordException -> {
-                        _needsMasterPassword.emit(true)
-                        _masterPasswordInvalid.emit(true)
-                        masterPassword.value = null
-                        preferencesManager.setMasterPassword(null)
-                    }
-                    else -> {
-                        _showSessionOpenError.emit(true)
-                        ex.printStackTrace()
-                    }
-                }
+            } catch (ex: Exception) {
+                handleSessionError(ex, accountGeneration)
             }
             _isRefreshing.emit(false)
         }
     }
 
+    /**
+     * Shows the user what went wrong when opening a session, or when it had to be reopened during a
+     * request.
+     *
+     * @param ex The error that happened.
+     * @param accountGeneration The [UserController.accountGeneration] before the request.
+     */
+    private suspend fun handleSessionError(ex: Exception, accountGeneration: Int) {
+        when (ex) {
+            is CancellationException -> throw ex // never convert cancellation into "false"
+            is PWDv1ChallengeMasterKeyNeededException -> _needsMasterPassword.emit(true)
+            is ClientDeauthorizedException -> _clientDeauthorized.value = accountGeneration
+            is OkHttpRequest.Companion.LocalNetworkAccessPermissionRequiredException -> {
+                _showLocalNetworkAccessDialog.emit(true)
+                _showSessionOpenError.emit(true)
+            }
+            is PWDv1ChallengeMasterKeyInvalidException, is PWDv1ChallengePasswordException -> {
+                _needsMasterPassword.emit(true)
+                _masterPasswordInvalid.emit(true)
+                masterPassword = null
+                userController.runIfAccountUnchanged(accountGeneration) {
+                    userController.setMasterPassword(null)
+                }
+            }
+            else -> {
+                _showSessionOpenError.emit(true)
+                ex.printStackTrace()
+            }
+        }
+    }
+
     fun setMasterPassword(password: String, save: Boolean = false) {
-        openSession(password)
-        masterPassword.value = password
+        val accountGeneration = userController.accountGeneration
+        openSession(password, accountGeneration)
+        masterPasswordGeneration = accountGeneration
+        masterPassword = password
         viewModelScope.launch {
             _needsMasterPassword.emit(false)
             _masterPasswordInvalid.emit(false)
         }
         if (save)
-            preferencesManager.setMasterPassword(password)
+            userController.setMasterPassword(password)
     }
 
     fun sync() {
         if (sessionOpen.value) {
             viewModelScope.launch {
+                val accountGeneration = userController.accountGeneration
                 _isRefreshing.emit(true)
                 try {
                     coroutineScope {
                         launch { PasswordController.getInstance(getApplication()).syncPasswords() }
                         launch { FolderController.getInstance(getApplication()).syncFolders() }
                     }
+                } catch (ex: Exception) {
+                    handleSessionError(ex, accountGeneration)
                 } finally {
                     _isRefreshing.emit(false)
                 }
             }
         } else {
-            openSession(masterPassword.value)
+            openSession()
         }
     }
 
@@ -520,7 +557,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             try {
                 if (!apiController.keepAlive()) {
-                    openSession(masterPassword.value)
+                    openSession()
                 }
             } catch (e: CancellationException) {
                 throw e                       // never convert cancellation into "false"

@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.data.password.RequestedPassword
 import com.hegocre.nextcloudpasswords.data.serversettings.ServerSettings
 import com.hegocre.nextcloudpasswords.ui.NCPScreen
@@ -76,25 +77,52 @@ class PreferencesManager private constructor(context: Context) {
     fun setAppLockPasscode(value: String?): Boolean =
         _encryptedSharedPrefs.edit().putString("APP_LOCK_PASSCODE", value).commit()
 
-    fun getLoggedInServer(): String? = _encryptedSharedPrefs.getString("LOGGED_IN_SERVER", null)
-    fun setLoggedInServer(value: String?): Boolean =
-        _encryptedSharedPrefs.edit().putString("LOGGED_IN_SERVER", value).commit()
+    // Without the app password, so that it is kept when logging in to the same account again
+    private fun masterPasswordKey(server: Server) = "MASTER_KEY ${server.url} ${server.username}"
 
-    fun getLoggedInUser(): String? = _encryptedSharedPrefs.getString("LOGGED_IN_USER", null)
-    fun setLoggedInUser(value: String?): Boolean =
-        _encryptedSharedPrefs.edit().putString("LOGGED_IN_USER", value).commit()
+    fun getMasterPassword(server: Server): String? =
+        _encryptedSharedPrefs.getString(masterPasswordKey(server), null)
 
-    fun getLoggedInPassword(): String? = _encryptedSharedPrefs.getString("LOGGED_IN_PASSWORD", null)
-    fun setLoggedInPassword(value: String?): Boolean =
-        _encryptedSharedPrefs.edit().putString("LOGGED_IN_PASSWORD", value).commit()
+    fun setMasterPassword(server: Server, value: String?): Boolean =
+        _encryptedSharedPrefs.edit().putString(masterPasswordKey(server), value).commit()
 
-    fun getMasterPassword(): String? = _encryptedSharedPrefs.getString("MASTER_KEY", null)
-    fun setMasterPassword(value: String?): Boolean =
-        _encryptedSharedPrefs.edit().putString("MASTER_KEY", value).commit()
+    /**
+     * Moves the master password stored by versions that only supported a single one to an account.
+     *
+     * @param server The account the password belongs to, or null to only delete it.
+     */
+    fun migrateLegacyMasterPassword(server: Server?) {
+        val masterPassword = _encryptedSharedPrefs.getString("MASTER_KEY", null) ?: return
+        _encryptedSharedPrefs.edit().apply {
+            if (server != null) putString(masterPasswordKey(server), masterPassword)
+            remove("MASTER_KEY")
+        }.commit()
+    }
 
     fun getClientCertAlias(): String? = _encryptedSharedPrefs.getString("CLIENT_CERT_ALIAS", null)
     fun setClientCertAlias(value: String?): Boolean =
         _encryptedSharedPrefs.edit().putString("CLIENT_CERT_ALIAS", value).commit()
+
+    fun getServers(): String? = _encryptedSharedPrefs.getString("SERVERS", null)
+    fun setServers(servers: String): Boolean = _encryptedSharedPrefs.edit().putString("SERVERS", servers).commit()
+
+    /**
+     * Get the url, username and password stored by versions that only supported a single account.
+     */
+    fun getLegacyLogin(): Triple<String, String, String>? {
+        val url = _encryptedSharedPrefs.getString("LOGGED_IN_SERVER", null) ?: return null
+        val username = _encryptedSharedPrefs.getString("LOGGED_IN_USER", null) ?: return null
+        val password = _encryptedSharedPrefs.getString("LOGGED_IN_PASSWORD", null) ?: return null
+        return Triple(url, username, password)
+    }
+
+    fun replaceLegacyLogin(servers: String): Boolean =
+        _encryptedSharedPrefs.edit()
+            .putString("SERVERS", servers)
+            .remove("LOGGED_IN_SERVER")
+            .remove("LOGGED_IN_USER")
+            .remove("LOGGED_IN_PASSWORD")
+            .commit()
 
     fun getCSEv1Keychain(): String? = _encryptedSharedPrefs.getString("CSE_V1_KEYCHAIN", null)
     fun setCSEv1Keychain(value: String?): Boolean =

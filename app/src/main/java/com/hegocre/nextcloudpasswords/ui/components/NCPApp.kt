@@ -138,10 +138,6 @@ fun NextcloudPasswordsApp(
             .collect(passwordsViewModel::setSearchQuery)
     }
 
-    val server = remember {
-        passwordsViewModel.server
-    }
-
     NextcloudPasswordsTheme {
         val topBarState = rememberTopAppBarState()
         // The search field stays in place while typing, as hiding it would hide the focused input
@@ -222,8 +218,7 @@ fun NextcloudPasswordsApp(
                                     folders.decryptedList.find { it.id == currentFolderId }
                                 }
                                 NCPSearchTopBar(
-                                    username = server.username,
-                                    serverAddress = server.url,
+                                    getServer = { passwordsViewModel.server },
                                     searchPlaceholder = when (currentScreen) {
                                         NCPScreen.Passwords -> searchPlaceholder(
                                             passwordCount = passwordCounts.total ?: 0

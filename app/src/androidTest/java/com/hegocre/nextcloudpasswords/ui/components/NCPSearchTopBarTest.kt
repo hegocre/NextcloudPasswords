@@ -70,8 +70,7 @@ class NCPSearchTopBarTest {
                 val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(rememberTopAppBarState())
                 Column(modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)) {
                     NCPSearchTopBar(
-                        username = "",
-                        serverAddress = "",
+                        getServer = { Server("", "", "") },
                         getAvatarServiceRequest = { return@NCPSearchTopBar Pair("", Server("", "", "")) },
                         searchPlaceholder = SEARCH_PLACEHOLDER,
                         scrollBehavior = scrollBehavior

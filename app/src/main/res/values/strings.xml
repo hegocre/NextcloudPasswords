@@ -188,4 +188,10 @@
     <string name="action_restore">Restore</string>
     <string name="error_could_not_delete_password">Could not delete password</string>
     <string name="error_could_not_restore_password">Could not restore password</string>
+    <string name="screen_manage_accounts">Manage Accounts</string>
+    <string name="user_avatar_description">Avatar</string>
+    <string name="unknown_user">Unknown user</string>
+    <string name="no_account_logged_in">No account logged in</string>
+    <string name="delete_account_entry">Delete account</string>
+    <string name="logged_in_status">Logged In</string>
 </resources>

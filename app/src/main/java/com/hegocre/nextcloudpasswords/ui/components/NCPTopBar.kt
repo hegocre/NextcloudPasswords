@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.ManageAccounts
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.BasicAlertDialog
@@ -89,8 +90,7 @@ import kotlin.math.roundToInt
 
 @Composable
 fun NCPSearchTopBar(
-    username: String,
-    serverAddress: String,
+    getServer: () -> Server,
     modifier: Modifier = Modifier,
     searchPlaceholder: String = stringResource(R.string.action_search),
     scrollBehavior: TopAppBarScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
@@ -117,8 +117,7 @@ fun NCPSearchTopBar(
                 actions = {
                     if (autofillData == null) {
                         AccountMenuButton(
-                            username = username,
-                            serverAddress = serverAddress,
+                            getServer = getServer,
                             userAvatar = { size ->
                                 val (url, server) = getAvatarServiceRequest()
 
@@ -231,13 +230,14 @@ fun SearchPillAppBar(
 
 @Composable
 private fun AccountMenuButton(
-    username: String,
-    serverAddress: String,
+    getServer: () -> Server,
     userAvatar: @Composable (Dp) -> Unit,
     onTrashedPasswordsClick: () -> Unit,
     onLogoutClick: () -> Unit
 ) {
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
+    // Not remembered, so that the menu shows the current account after switching to another one
+    val server = getServer()
 
     Box {
         IconButton(onClick = { menuExpanded = true }) {
@@ -245,8 +245,8 @@ private fun AccountMenuButton(
         }
 
         PopupAppMenu(
-            username = username,
-            serverAddress = serverAddress,
+            username = server.username,
+            serverAddress = server.url,
             menuExpanded = menuExpanded,
             userAvatar = userAvatar,
             onDismissRequest = { menuExpanded = false },
@@ -423,6 +423,31 @@ fun PopupAppMenu(
                                 Icon(
                                     imageVector = Icons.Outlined.Settings,
                                     contentDescription = stringResource(id = R.string.screen_settings),
+                                    modifier = Modifier
+                                        .padding(end = 8.dp)
+                                        .padding(start = 16.dp)
+                                )
+                            }
+                        )
+
+                        DropdownMenuItem(
+                            onClick = {
+                                val intent =
+                                    Intent("com.hegocre.nextcloudpasswords.action.accounts")
+                                        .setPackage(context.packageName)
+                                context.startActivity(intent)
+                                onDismissRequest()
+                            },
+                            text = {
+                                Text(
+                                    text = stringResource(id = R.string.screen_manage_accounts),
+                                    modifier = Modifier.padding(end = 16.dp)
+                                )
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.ManageAccounts,
+                                    contentDescription = stringResource(id = R.string.screen_manage_accounts),
                                     modifier = Modifier
                                         .padding(end = 8.dp)
                                         .padding(start = 16.dp)
