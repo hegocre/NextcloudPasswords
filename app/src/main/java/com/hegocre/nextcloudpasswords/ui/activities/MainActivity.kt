@@ -175,6 +175,12 @@ class MainActivity : FragmentActivity() {
 
             val replyIntent = Intent().apply {
                 putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset)
+                // Use the returned dataset only once. Otherwise Android stores it in place of the
+                // locked dataset. It has no inline presentation, so the keyboard stops suggesting
+                // the entry once the field is cleared.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET, true)
+                }
             }
 
             setResult(RESULT_OK, replyIntent)
