@@ -125,7 +125,7 @@ class NCPAutofillService : AutofillService() {
                         processSaveRequest(request)
                     }
                     if (intent != null) callback.onSuccess(intent)
-                    else callback.onFailure("Unable to complete Save Request")
+                    else callback.onSuccess() // Nothing to save
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
@@ -221,29 +221,41 @@ class NCPAutofillService : AutofillService() {
             request.inlineSuggestionsRequest?.inlinePresentationSpecs?.first()
         } else null
 
+        // Android lists a dataset on the focused field only if it has a presentation for that
+        // field. The password field gets its own datasets, so that picking one there does not
+        // overwrite a username the user has already typed.
+        val kinds = datasetKinds(
+            hasUsernameFields = helper.usernameAutofillIds.isNotEmpty(),
+            hasPasswordFields = helper.passwordAutofillIds.isNotEmpty(),
+            perFieldPresentations = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+        )
+
         if (!needsAppForMasterPassword) {
-            // Add one Dataset for each password
+            // Add one Dataset for each password (and for each kind of field)
             for ((idx, password) in passwords.withIndex()) {
                 val copyOtp = PreferencesManager.getInstance(this).getCopyOTPOnAutofill()
                 // Only copy when it is TOTP
                 val hasTOTP = copyOtp && password.getOTP().let { it.first != null && it.second != null }
 
-                builder.addDataset(
-                    AutofillHelper.buildDataset(
-                        applicationContext,
-                        helper,
-                        inlinePresentationSpec,
-                        PasswordAutofillData(
-                            id = password.id,
-                            label = "${password.label} - ${password.username}", 
-                            username = password.username, 
-                            password = password.password
-                        ),
-                        null,
-                        needsAuth || hasTOTP,
-                        idx
+                for ((kindIdx, kind) in kinds.withIndex()) {
+                    builder.addDataset(
+                        AutofillHelper.buildDataset(
+                            applicationContext,
+                            helper,
+                            inlinePresentationSpec,
+                            PasswordAutofillData(
+                                id = password.id,
+                                label = "${password.label} - ${password.username}", 
+                                username = password.username, 
+                                password = password.password
+                            ),
+                            null,
+                            needsAuth || hasTOTP,
+                            idx * kinds.size + kindIdx,
+                            kind
+                        )
                     )
-                )
+                }
             }
 
             Log.d(TAG, "Using Inline suggestions: ${inlinePresentationSpec != null}")
@@ -258,7 +270,8 @@ class NCPAutofillService : AutofillService() {
                     password = "",
                     url = searchHint
                 )
-                builder.addDataset(
+                for (kind in kinds) {
+                    builder.addDataset(
                         AutofillHelper.buildDataset(
                             applicationContext,
                             helper,
@@ -271,37 +284,51 @@ class NCPAutofillService : AutofillService() {
                             ),
                             AutofillHelper.buildIntent(
                                 applicationContext, 
-                                1002, 
-                                AutofillData.SaveAutofill(searchHint, saveData, helper.structures)
+                                AutofillHelper.requestCode(1002, kind), 
+                                AutofillData.SaveAutofill(
+                                    searchHint,
+                                    saveData,
+                                    helper.structures,
+                                    passwordOnly = kind == DatasetKind.PASSWORD_FIELD
+                                )
                             ),
-                            false
+                            false,
+                            kind = kind
                         )
                     )
                 }
+            }
 
             Log.d(TAG, "Button to create new password added to FillResponse")
         }
 
         // Option to conclude the autofill in the app
-        builder.addDataset(
-            AutofillHelper.buildDataset(
-                applicationContext,
-                helper,
-                inlinePresentationSpec,
-                PasswordAutofillData(
-                    label = applicationContext.getString(R.string.more), 
-                    id = null, 
-                    username = null, 
-                    password = null
-                ),
-                AutofillHelper.buildIntent(
-                    applicationContext, 
-                    1003, 
-                    AutofillData.ChoosePwd(searchHint, helper.structures)
-                ),
-                false
+        for (kind in kinds) {
+            builder.addDataset(
+                AutofillHelper.buildDataset(
+                    applicationContext,
+                    helper,
+                    inlinePresentationSpec,
+                    PasswordAutofillData(
+                        label = applicationContext.getString(R.string.more), 
+                        id = null, 
+                        username = null, 
+                        password = null
+                    ),
+                    AutofillHelper.buildIntent(
+                        applicationContext, 
+                        AutofillHelper.requestCode(1003, kind), 
+                        AutofillData.ChoosePwd(
+                            searchHint,
+                            helper.structures,
+                            passwordOnly = kind == DatasetKind.PASSWORD_FIELD
+                        )
+                    ),
+                    false,
+                    kind = kind
+                )
             )
-        )
+        }
 
         Log.d(TAG, "Button to conclude in app added to FillResponse")
         
@@ -348,6 +375,13 @@ class NCPAutofillService : AutofillService() {
         } catch (_: UserException) {
             throw IllegalStateException("User not logged in, cannot save")
         }
+
+        // Android offers to save a typed username with a filled password, also if the entry has both
+        val alreadySaved = decryptedPasswordsState.first { !it.isLoading }.decryptedList.any {
+            !it.trashed && it.username == username && it.password == password &&
+                    it.matches(searchHint, strictUrlMatching.first(), searchInCustomFields.first())
+        }
+        if (alreadySaved) return null
 
         // Ensure Session is open
         if (!apiController.sessionOpen.value && !apiController.openSession(preferencesManager.getMasterPassword())) {

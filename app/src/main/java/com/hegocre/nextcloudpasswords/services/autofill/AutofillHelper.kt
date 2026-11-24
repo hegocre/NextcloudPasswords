@@ -26,14 +26,15 @@ import android.util.Log
 
 @RequiresApi(Build.VERSION_CODES.O)
 object AutofillHelper {
-    fun buildDataset(
+    internal fun buildDataset(
         context: Context,
         helper: AssistStructureParser,
         inlinePresentationSpec: InlinePresentationSpec?,
         password: PasswordAutofillData?,
         intent: IntentSender?,
         needsAppLock: Boolean,
-        intentIdx: Int = 0
+        intentIdx: Int = 0,
+        kind: DatasetKind = DatasetKind.BOTH
     ): Dataset {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (inlinePresentationSpec != null) {
@@ -44,7 +45,8 @@ object AutofillHelper {
                     password,
                     intent,
                     needsAppLock,
-                    intentIdx
+                    intentIdx,
+                    kind
                 )
             } else {
                 buildPresentationDataset(
@@ -53,7 +55,8 @@ object AutofillHelper {
                     password, 
                     intent, 
                     needsAppLock, 
-                    intentIdx
+                    intentIdx,
+                    kind
                 )
             }
         } else {
@@ -63,10 +66,18 @@ object AutofillHelper {
                 password, 
                 intent, 
                 needsAppLock, 
-                intentIdx
+                intentIdx,
+                kind
             )
         }
     }
+
+    /**
+     * Request code of the pending intent behind a dataset. Datasets listed at the same time need
+     * different codes, or creating one cancels the other.
+     */
+    internal fun requestCode(base: Int, kind: DatasetKind): Int =
+        if (kind == DatasetKind.PASSWORD_FIELD) base + PASSWORD_FIELD_REQUEST_CODE_OFFSET else base
 
     @RequiresApi(Build.VERSION_CODES.P)
     fun buildSaveInfo(helper: AssistStructureParser, searchHint: String): Pair<SaveInfo, Bundle?>? {
@@ -128,54 +139,74 @@ object AutofillHelper {
         password: PasswordAutofillData?,
         intent: IntentSender? = null,
         needsAppLock: Boolean = false,
-        intentIdx: Int
+        intentIdx: Int,
+        kind: DatasetKind = DatasetKind.BOTH
     ): Dataset {
+        val usernamePlan = fieldPlan(kind, FieldType.USERNAME)
+        val passwordPlan = fieldPlan(kind, FieldType.PASSWORD)
+
         // build redacted dataset when app lock is needed
         return if (needsAppLock && password?.id != null) {
             Dataset.Builder().apply {
-                helper.usernameAutofillIds.forEach { autofillId ->
-                    addInlineAutofillValue(
-                        context,
-                        autofillId,
-                        inlinePresentationSpec,
-                        password.label,
-                        null
-                    )
+                if (usernamePlan != null) {
+                    helper.usernameAutofillIds.forEach { autofillId ->
+                        addInlineAutofillValue(
+                            context,
+                            autofillId,
+                            inlinePresentationSpec,
+                            password.label,
+                            null,
+                            usernamePlan.showsSuggestion
+                        )
+                    }
                 }
-                helper.passwordAutofillIds.forEach { autofillId ->
-                    addInlineAutofillValue(
-                        context,
-                        autofillId,
-                        inlinePresentationSpec,
-                        password.label,
-                        null
-                    )
+                if (passwordPlan != null) {
+                    helper.passwordAutofillIds.forEach { autofillId ->
+                        addInlineAutofillValue(
+                            context,
+                            autofillId,
+                            inlinePresentationSpec,
+                            password.label,
+                            null,
+                            passwordPlan.showsSuggestion
+                        )
+                    }
                 }
                 setAuthentication(buildIntent(
                     context, 
                     1005+intentIdx, 
-                    AutofillData.FromId(id=password.id, structures=helper.structures)
+                    AutofillData.FromId(
+                        id = password.id,
+                        structures = helper.structures,
+                        passwordOnly = kind == DatasetKind.PASSWORD_FIELD
+                    )
                 ))
             }.build()
         } else {
             Dataset.Builder().apply {
-                helper.usernameAutofillIds.forEach { autofillId ->
-                    addInlineAutofillValue(
-                        context,
-                        autofillId,
-                        inlinePresentationSpec,
-                        password?.label,
-                        password?.username
-                    )
+                if (usernamePlan != null) {
+                    helper.usernameAutofillIds.forEach { autofillId ->
+                        addInlineAutofillValue(
+                            context,
+                            autofillId,
+                            inlinePresentationSpec,
+                            password?.label,
+                            if (usernamePlan.fillsValue) valueToFill(password?.username) else null,
+                            usernamePlan.showsSuggestion
+                        )
+                    }
                 }
-                helper.passwordAutofillIds.forEach { autofillId ->
-                    addInlineAutofillValue(
-                        context,
-                        autofillId,
-                        inlinePresentationSpec,
-                        password?.label,
-                        password?.password
-                    )
+                if (passwordPlan != null) {
+                    helper.passwordAutofillIds.forEach { autofillId ->
+                        addInlineAutofillValue(
+                            context,
+                            autofillId,
+                            inlinePresentationSpec,
+                            password?.label,
+                            if (passwordPlan.fillsValue) valueToFill(password?.password) else null,
+                            passwordPlan.showsSuggestion
+                        )
+                    }
                 }
                 intent?.let { setAuthentication(it) }
             }.build()
@@ -188,34 +219,76 @@ object AutofillHelper {
         password: PasswordAutofillData?,
         intent: IntentSender? = null,
         needsAppLock: Boolean = false,
-        intentIdx: Int
+        intentIdx: Int,
+        kind: DatasetKind = DatasetKind.BOTH
     ): Dataset {
+        val usernamePlan = fieldPlan(kind, FieldType.USERNAME)
+        val passwordPlan = fieldPlan(kind, FieldType.PASSWORD)
+
         // build redacted dataset when app lock is needed
         return if (needsAppLock && password?.id != null) {
             Dataset.Builder().apply {
-                helper.usernameAutofillIds.forEach { autofillId ->
-                    addAutofillValue(context, autofillId, password.label, null)
+                if (usernamePlan != null) {
+                    helper.usernameAutofillIds.forEach { autofillId ->
+                        addAutofillValue(
+                            context, autofillId, password.label, null, usernamePlan.showsSuggestion
+                        )
+                    }
                 }
-                helper.passwordAutofillIds.forEach { autofillId ->
-                    addAutofillValue(context, autofillId, password.label, null)
+                if (passwordPlan != null) {
+                    helper.passwordAutofillIds.forEach { autofillId ->
+                        addAutofillValue(
+                            context, autofillId, password.label, null, passwordPlan.showsSuggestion
+                        )
+                    }
                 }
                 setAuthentication(buildIntent(
                     context, 
                     1005+intentIdx, 
-                    AutofillData.FromId(id=password.id, structures=helper.structures)
+                    AutofillData.FromId(
+                        id = password.id,
+                        structures = helper.structures,
+                        passwordOnly = kind == DatasetKind.PASSWORD_FIELD
+                    )
                 ))
             }.build()
         } else {
             Dataset.Builder().apply {
-                helper.usernameAutofillIds.forEach { autofillId ->
-                    addAutofillValue(context, autofillId, password?.label, password?.username)
+                if (usernamePlan != null) {
+                    helper.usernameAutofillIds.forEach { autofillId ->
+                        addAutofillValue(
+                            context,
+                            autofillId,
+                            password?.label,
+                            if (usernamePlan.fillsValue) valueToFill(password?.username) else null,
+                            usernamePlan.showsSuggestion
+                        )
+                    }
                 }
-                helper.passwordAutofillIds.forEach { autofillId ->
-                    addAutofillValue(context, autofillId, password?.label, password?.password)
+                if (passwordPlan != null) {
+                    helper.passwordAutofillIds.forEach { autofillId ->
+                        addAutofillValue(
+                            context,
+                            autofillId,
+                            password?.label,
+                            if (passwordPlan.fillsValue) valueToFill(password?.password) else null,
+                            passwordPlan.showsSuggestion
+                        )
+                    }
                 }
                 intent?.let { setAuthentication(it) }
             }.build()
         }
+    }
+
+    /**
+     * Adds a field that the dataset fills but for which it lists no suggestion. Android shows a
+     * dataset on the focused field only if the dataset has a presentation for that field.
+     */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun Dataset.Builder.addFieldWithoutSuggestion(autofillId: AutofillId, value: String?) {
+        if (value == null) return // Neither shown nor filled
+        setField(autofillId, Field.Builder().setValue(AutofillValue.forText(value)).build())
     }
 
     @SuppressLint("RestrictedApi")
@@ -224,7 +297,13 @@ object AutofillHelper {
         autofillId: AutofillId,
         label: String?,
         value: String?,
+        showSuggestion: Boolean = true,
     ) {
+        if (!showSuggestion && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            addFieldWithoutSuggestion(autofillId, value)
+            return
+        }
+
         val presentation = buildMenuPresentation(context, label)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -255,7 +334,13 @@ object AutofillHelper {
         inlinePresentationSpec: InlinePresentationSpec,
         label: String?,
         value: String?,
+        showSuggestion: Boolean = true,
     ) {
+        if (!showSuggestion && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            addFieldWithoutSuggestion(autofillId, value)
+            return
+        }
+
         val autofillLabel = label ?: context.getString(R.string.app_name)
 
         val authIntent = Intent(AUTOFILL_INTENT_ID).apply {
@@ -335,5 +420,6 @@ object AutofillHelper {
     }
 
     private const val AUTOFILL_INTENT_ID = "com.hegocre.nextcloudpasswords.intents.autofill"
+    private const val PASSWORD_FIELD_REQUEST_CODE_OFFSET = 100_000
     const val SEARCH_HINT = "search_hint"
 }
