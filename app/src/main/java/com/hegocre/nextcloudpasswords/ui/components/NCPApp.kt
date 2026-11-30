@@ -64,7 +64,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.hegocre.nextcloudpasswords.R
@@ -274,15 +273,7 @@ fun NextcloudPasswordsApp(
                 !it.hidden && !(it.name == NCPScreen.OTP.name && !showOTPTab)
             },
             currentScreen = currentScreen,
-            onScreenSelected = { screen ->
-                navController.navigate(screen.name) {
-                    popUpTo(navController.graph.findStartDestination().id) {
-                        saveState = true
-                    }
-                    launchSingleTop = true
-                    restoreState = true
-                }
-            },
+            onScreenSelected = { screen -> navController.navigateToTopLevelScreen(screen) },
             showNavigation = (autofillData == null || autofillData is AutofillData.ChoosePwd)
                     && currentScreen != NCPScreen.PasswordEdit
                     && currentScreen != NCPScreen.FolderEdit
