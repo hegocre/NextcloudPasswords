@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
@@ -25,14 +24,28 @@ import androidx.window.core.layout.WindowSizeClass
 import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.ui.NCPScreen
 
+enum class PasswordDetailsPlacement { Hidden, SidePane, BottomSheet }
+
 /**
  * Password details open in a side pane next to the list on expanded width windows, such as an
  * unfolded foldable, and in a bottom sheet otherwise. Editors always get the full width.
+ *
+ * The opened password lives only in memory, so after the app process is recreated the details
+ * stay hidden instead of showing an empty pane.
  */
-fun showsPasswordDetailPane(windowSizeClass: WindowSizeClass, currentScreen: NCPScreen): Boolean =
-    windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND)
-            && currentScreen != NCPScreen.PasswordEdit
-            && currentScreen != NCPScreen.FolderEdit
+fun passwordDetailsPlacement(
+    windowSizeClass: WindowSizeClass,
+    currentScreen: NCPScreen,
+    detailsOpen: Boolean,
+    hasVisiblePassword: Boolean,
+): PasswordDetailsPlacement = when {
+    !detailsOpen || !hasVisiblePassword -> PasswordDetailsPlacement.Hidden
+    currentScreen == NCPScreen.PasswordEdit || currentScreen == NCPScreen.FolderEdit ->
+        PasswordDetailsPlacement.Hidden
+    windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND) ->
+        PasswordDetailsPlacement.SidePane
+    else -> PasswordDetailsPlacement.BottomSheet
+}
 
 @Composable
 fun PasswordDetailPane(
@@ -40,10 +53,9 @@ fun PasswordDetailPane(
     modifier: Modifier = Modifier,
     content: @Composable (contentModifier: Modifier) -> Unit
 ) {
-    // The pane runs to the bottom edge like the list next to it, so only its top corners are rounded
+    // The pane shares the background of the bars around it, so it blends in rather than floating
     Surface(
-        shape = MaterialTheme.shapes.large.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
-        color = MaterialTheme.colorScheme.surface,
+        color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)
