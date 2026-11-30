@@ -169,9 +169,15 @@ fun NextcloudPasswordsApp(
                 exit = scaleOut(),
             ) {
                 AddElementButton(
-                    onPasswordAdd = { navController.navigate("${NCPScreen.PasswordEdit.name}/none") },
+                    onPasswordAdd = {
+                        showPasswordDetails = false
+                        navController.navigate("${NCPScreen.PasswordEdit.name}/none")
+                    },
                     onFolderAdd = if (autofillData is AutofillData.IsSave) null else {
-                        { navController.navigate("${NCPScreen.FolderEdit.name}/none") }
+                        {
+                            showPasswordDetails = false
+                            navController.navigate("${NCPScreen.FolderEdit.name}/none")
+                        }
                     },
                     menuBelowButton = menuBelowButton,
                     modifier = if (menuBelowButton) Modifier else Modifier.windowInsetsPadding(
@@ -181,8 +187,12 @@ fun NextcloudPasswordsApp(
             }
         }
 
-        val showsDetailPane =
-            showsPasswordDetailPane(currentWindowAdaptiveInfoV2().windowSizeClass, currentScreen)
+        val detailsPlacement = passwordDetailsPlacement(
+            windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass,
+            currentScreen = currentScreen,
+            detailsOpen = showPasswordDetails,
+            hasVisiblePassword = passwordsViewModel.visiblePassword.value != null,
+        )
 
         val passwordDetails: @Composable (onDismiss: () -> Unit, modifier: Modifier) -> Unit =
             { onDismiss, modifier ->
@@ -434,7 +444,7 @@ fun NextcloudPasswordsApp(
                         },
                     )
 
-                    BackHandler(enabled = showsDetailPane && showPasswordDetails) {
+                    BackHandler(enabled = detailsPlacement == PasswordDetailsPlacement.SidePane) {
                         showPasswordDetails = false
                     }
 
@@ -497,7 +507,7 @@ fun NextcloudPasswordsApp(
                         )
                     }
 
-                    if (showPasswordDetails && !showsDetailPane) {
+                    if (detailsPlacement == PasswordDetailsPlacement.BottomSheet) {
                         ModalBottomSheet(
                             onDismissRequest = { showPasswordDetails = false },
                             contentWindowInsets = { WindowInsets.navigationBars },
@@ -520,7 +530,7 @@ fun NextcloudPasswordsApp(
                 }
 
                 AnimatedVisibility(
-                    visible = showsDetailPane && showPasswordDetails,
+                    visible = detailsPlacement == PasswordDetailsPlacement.SidePane,
                     enter = expandHorizontally() + fadeIn(),
                     exit = shrinkHorizontally() + fadeOut()
                 ) {
