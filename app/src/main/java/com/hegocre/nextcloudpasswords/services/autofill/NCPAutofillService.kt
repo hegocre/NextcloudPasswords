@@ -94,6 +94,16 @@ class NCPAutofillService : AutofillService() {
     ) {
         val job = serviceScope.launch {
             try {
+                val requestPackage = request.fillContexts.lastOrNull()
+                    ?.structure?.activityComponent?.packageName
+                if (requestPackage != null &&
+                    requestPackage in preferencesManager.getAutofillIgnoredPackages().first()
+                ) {
+                    Log.d(TAG, "Ignoring fill request from $requestPackage")
+                    callback.onSuccess(null)
+                    return@launch
+                }
+
                 val response = withContext(Dispatchers.Default) {
                     processFillRequest(request)
                 }

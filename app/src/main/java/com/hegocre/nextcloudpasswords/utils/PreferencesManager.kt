@@ -7,6 +7,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.hegocre.nextcloudpasswords.data.password.RequestedPassword
 import com.hegocre.nextcloudpasswords.data.serversettings.ServerSettings
@@ -189,6 +190,12 @@ class PreferencesManager private constructor(context: Context) {
     suspend fun setUseStrictUrlMatching(value: Boolean) =
         setPreference(PreferenceKeys.USE_STRICT_URL_MATCHING, value)
 
+    fun getAutofillIgnoredPackages(): Flow<Set<String>> =
+        getPreference(PreferenceKeys.AUTOFILL_IGNORED_PACKAGES, emptySet())
+
+    suspend fun setAutofillIgnoredPackages(value: Set<String>) =
+        setPreference(PreferenceKeys.AUTOFILL_IGNORED_PACKAGES, value)
+
     private fun <T> getPreference(key: Preferences.Key<T>, defaultValue: T): Flow<T> =
         sharedPreferences.data
             .catch { exception ->
@@ -236,6 +243,7 @@ class PreferencesManager private constructor(context: Context) {
             val USE_STRICT_URL_MATCHING = booleanPreferencesKey("USE_STRICT_URL_MATCHING")
             val ORDER_BY = stringPreferencesKey("ORDER_BY")
             val SHOW_OTP_TAB = booleanPreferencesKey("SHOW_OTP_TAB")
+            val AUTOFILL_IGNORED_PACKAGES = stringSetPreferencesKey("AUTOFILL_IGNORED_PACKAGES")
         }
     }
 }

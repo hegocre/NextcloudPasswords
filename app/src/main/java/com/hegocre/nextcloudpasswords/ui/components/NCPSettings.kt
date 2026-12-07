@@ -37,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.ui.NCPScreen
@@ -455,6 +456,37 @@ fun NCPSettingsScreen(
                                 title = { Text(text = stringResource(id = R.string.inline_autofill_preference_title)) },
                                 subtitle = { Text(text = stringResource(id = R.string.inline_autofill_preference_subtitle)) },
                                 enabled = autofillEnabled
+                            )
+                        }
+
+                        val ignoredPackages by preferencesManager.getAutofillIgnoredPackages()
+                            .collectAsState(initial = emptySet())
+                        var showIgnoredAppsDialog by rememberSaveable { mutableStateOf(false) }
+                        Preference(
+                            onClick = { showIgnoredAppsDialog = true },
+                            title = { Text(text = stringResource(id = R.string.ignored_apps_preference_title)) },
+                            subtitle = {
+                                Text(
+                                    text = if (ignoredPackages.isEmpty())
+                                        stringResource(id = R.string.ignored_apps_preference_subtitle_empty)
+                                    else pluralStringResource(
+                                        id = R.plurals.ignored_apps_preference_subtitle,
+                                        count = ignoredPackages.size,
+                                        ignoredPackages.size
+                                    )
+                                )
+                            },
+                            enabled = autofillEnabled
+                        )
+                        if (showIgnoredAppsDialog) {
+                            IgnoredAppsDialog(
+                                ignoredPackages = ignoredPackages,
+                                onConfirm = { packages ->
+                                    scope.launch {
+                                        preferencesManager.setAutofillIgnoredPackages(packages)
+                                    }
+                                },
+                                onDismissRequest = { showIgnoredAppsDialog = false }
                             )
                         }
 

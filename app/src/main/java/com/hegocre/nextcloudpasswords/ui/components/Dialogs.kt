@@ -2,6 +2,8 @@ package com.hegocre.nextcloudpasswords.ui.components
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -30,6 +33,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -92,6 +96,7 @@ import com.hegocre.nextcloudpasswords.utils.isValidSecret
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun MasterPasswordDialog(
@@ -962,6 +967,125 @@ fun InputPasscodeDialog(
             }
         }
     }
+}
+
+@Composable
+fun IgnoredAppsDialog(
+    ignoredPackages: Set<String>,
+    onConfirm: (Set<String>) -> Unit,
+    onDismissRequest: () -> Unit
+) {
+    val context = LocalContext.current
+    var selected by remember { mutableStateOf(ignoredPackages) }
+    var query by rememberSaveable { mutableStateOf("") }
+    // Pairs of (package name, label), ignored packages first, then alphabetical by label
+    var apps by remember { mutableStateOf<List<Pair<String, String>>?>(null) }
+
+    LaunchedEffect(Unit) {
+        apps = withContext(Dispatchers.IO) {
+            val packageManager = context.packageManager
+            val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val resolveInfos = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+                packageManager.queryIntentActivities(
+                    launcherIntent,
+                    PackageManager.ResolveInfoFlags.of(0L)
+                )
+            else
+                packageManager.queryIntentActivities(launcherIntent, 0)
+
+            val installed = resolveInfos
+                .distinctBy { it.activityInfo.packageName }
+                .filter { it.activityInfo.packageName != context.packageName }
+                .associate {
+                    it.activityInfo.packageName to it.loadLabel(packageManager).toString()
+                }
+            // Keep ignored apps that are no longer installed, so they can be removed
+            val uninstalled = ignoredPackages
+                .filter { it !in installed }
+                .associateWith { it }
+
+            (installed + uninstalled).toList().sortedWith(
+                compareBy<Pair<String, String>> { it.first !in ignoredPackages }
+                    .thenBy { it.second.lowercase() }
+            )
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismissRequest,
+        title = { Text(text = stringResource(R.string.ignored_apps_preference_title)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(text = stringResource(R.string.search_apps)) },
+                    singleLine = true
+                )
+
+                val visibleApps = apps?.filter {
+                    it.second.contains(query, ignoreCase = true) ||
+                            it.first.contains(query, ignoreCase = true)
+                }
+                if (visibleApps == null) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier
+                            .padding(top = 8.dp)
+                            .heightIn(max = 400.dp)
+                    ) {
+                        items(items = visibleApps, key = { it.first }) { (packageName, label) ->
+                            val isSelected = packageName in selected
+                            Row(
+                                verticalAlignment = CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        selected =
+                                            if (isSelected) selected - packageName
+                                            else selected + packageName
+                                    }
+                                    .padding(vertical = 4.dp)
+                            ) {
+                                Checkbox(checked = isSelected, onCheckedChange = null)
+                                Column(modifier = Modifier.padding(start = 16.dp)) {
+                                    Text(text = label, style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        text = packageName,
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onConfirm(selected)
+                    onDismissRequest()
+                }
+            ) {
+                Text(text = stringResource(android.R.string.ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismissRequest) {
+                Text(text = stringResource(android.R.string.cancel))
+            }
+        }
+    )
 }
 
 @Composable

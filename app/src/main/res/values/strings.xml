@@ -141,6 +141,13 @@
     <string name="dialog_local_network_permission_message">The instance you are trying to access is on your local network. Starting from Android 17, you need to grant permission to the this app to access it. Do you want to proceed?</string>
     <string name="copy_otp_preference_title">Copy TOTP</string>
     <string name="copy_otp_preference_subtitle">Copy the current code when autofilling a password with Time-Based OTP</string>
+    <string name="ignored_apps_preference_title">Ignored apps</string>
+    <string name="ignored_apps_preference_subtitle_empty">Autofill is shown in all apps</string>
+    <plurals name="ignored_apps_preference_subtitle">
+        <item quantity="one">Autofill is hidden in %d app</item>
+        <item quantity="other">Autofill is hidden in %d apps</item>
+    </plurals>
+    <string name="search_apps">Search apps</string>
     <string name="error_invalid_otp_url">Invalid OTP URL</string>
     <string name="error_invalid_otp_type">Invalid OTP type</string>
     <string name="error_missing_secret">Missing required \'secret\' parameter </string>
