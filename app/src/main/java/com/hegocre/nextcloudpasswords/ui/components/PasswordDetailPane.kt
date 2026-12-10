@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -65,6 +66,7 @@ fun PasswordDetailPane(
             )
             .padding(top = 8.dp, end = 16.dp)
             .width(panelWidth)
+            .widthIn(min = 320.dp, max = 480.dp)
             .fillMaxHeight()
     ) {
         Column {
