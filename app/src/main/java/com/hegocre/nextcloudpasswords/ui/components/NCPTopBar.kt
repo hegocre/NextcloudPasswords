@@ -4,7 +4,9 @@ import android.content.Intent
 import android.content.res.Configuration
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Delete
@@ -33,7 +36,6 @@ import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.BasicAlertDialog
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -52,6 +54,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -78,7 +81,6 @@ import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.utils.AutofillData
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NCPSearchTopBar(
     username: String,
@@ -149,7 +151,6 @@ fun searchPlaceholder(passwordCount: Int?, folderLabel: String? = null): String 
  * An always visible search field that filters the content below it as the user types, instead of
  * opening a separate results view. [searchExpanded] is true while the user is searching.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchPillAppBar(
     searchQuery: String,
@@ -270,7 +271,6 @@ private fun AccountMenuButton(
  * Slides [content] up and out of view as the list scrolls, driven by [scrollBehavior] in the same
  * way as a top app bar, so an enter always behavior brings it back on any scroll up.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CollapsingOnScroll(
     scrollBehavior: TopAppBarScrollBehavior,
@@ -295,7 +295,6 @@ private fun CollapsingOnScroll(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PopupAppMenu(
     username: String,
@@ -320,7 +319,7 @@ fun PopupAppMenu(
     if (menuExpanded) {
         BasicAlertDialog(
             onDismissRequest = onDismissRequest,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().then(dismissSheet),
             properties = DialogProperties(
                 usePlatformDefaultWidth = false
             )
@@ -336,15 +335,19 @@ fun PopupAppMenu(
                     Spacer(
                         modifier = Modifier
                             .height(72.dp)
-                            .fillMaxWidth()
-                            .then(dismissSheet)
                     )
                 }
 
                 Surface(
                     modifier = Modifier
                         .padding(horizontal = 16.dp)
-                        .readableFormWidth(),
+                        .readableFormWidth()
+                        .clickable(
+                            enabled = false,
+                            onClick = {},
+                            indication = null,
+                            interactionSource = remember { MutableInteractionSource() }
+                        ),
                     color = MaterialTheme.colorScheme.surface,
                     shape = MaterialTheme.shapes.large
                 ) {
@@ -512,20 +515,9 @@ fun PopupAppMenu(
                 Spacer(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxWidth()
-                        .then(dismissSheet)
                 )
             }
         }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Preview(name = "Top bar")
-@Composable
-fun TopBarPreview() {
-    NextcloudPasswordsTheme {
-        NCPSearchTopBar("", "")
     }
 }
 
@@ -539,6 +531,25 @@ fun SearchBarPreview() {
             searchExpanded = true,
             onSearchClick = {},
             onSearchCloseClick = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun PopupAppMenuPreview() {
+    NextcloudPasswordsTheme {
+        PopupAppMenu(
+            username = "johndoe",
+            serverAddress = "https://example.com",
+            menuExpanded = true,
+            userAvatar = { IconButton({}) { Icon(
+                Icons.Default.AccountCircle,
+                contentDescription = "",
+            ) } },
+            onDismissRequest = { },
+            onTrashedPasswordsClick = { },
+            onLogoutClick = { }
         )
     }
 }
