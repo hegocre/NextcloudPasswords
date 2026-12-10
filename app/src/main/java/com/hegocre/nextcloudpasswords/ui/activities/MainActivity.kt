@@ -37,6 +37,8 @@ import com.hegocre.nextcloudpasswords.utils.AutofillData
 import com.hegocre.nextcloudpasswords.utils.PasswordAutofillData
 
 class MainActivity : FragmentActivity() {
+    val passwordsViewModel by viewModels<PasswordsViewModel>()
+
     override fun onCreate(savedInstanceState: Bundle?) {
         if (BuildConfig.DEBUG) LogHelper.getInstance()
 
@@ -50,8 +52,6 @@ class MainActivity : FragmentActivity() {
         // Initialize OkHttp client with the previously selected client certificate if available, so it persists across app restarts.
         // Moved after login check to avoid unnecessary initialization if redirecting.
         OkHttpRequest.getInstance().initClient(this)
-
-        val passwordsViewModel by viewModels<PasswordsViewModel>()
 
         val autofillData: AutofillData? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
@@ -178,6 +178,16 @@ class MainActivity : FragmentActivity() {
         }
 
         finish()
+    }
+
+    override fun onPause() {
+        passwordsViewModel.onPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        passwordsViewModel.onResume()
+        super.onResume()
     }
 
     override fun onDestroy() {

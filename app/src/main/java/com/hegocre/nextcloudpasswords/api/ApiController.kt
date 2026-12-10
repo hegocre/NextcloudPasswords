@@ -3,7 +3,6 @@ package com.hegocre.nextcloudpasswords.api
 import android.content.Context
 import android.util.Log
 import androidx.lifecycle.MutableLiveData
-import androidx.work.WorkManager
 import com.hegocre.nextcloudpasswords.api.encryption.CSEv1Keychain
 import com.hegocre.nextcloudpasswords.api.exceptions.PWDv1ChallengeMasterKeyInvalidException
 import com.hegocre.nextcloudpasswords.api.exceptions.PWDv1ChallengeMasterKeyNeededException
@@ -16,13 +15,13 @@ import com.hegocre.nextcloudpasswords.data.password.NewPassword
 import com.hegocre.nextcloudpasswords.data.password.Password
 import com.hegocre.nextcloudpasswords.data.password.UpdatedPassword
 import com.hegocre.nextcloudpasswords.data.user.UserController
-import com.hegocre.nextcloudpasswords.services.keepalive.KeepAliveWorker
 import com.hegocre.nextcloudpasswords.utils.Error
 import com.hegocre.nextcloudpasswords.utils.OkHttpRequest
 import com.hegocre.nextcloudpasswords.utils.PreferencesManager
 import com.hegocre.nextcloudpasswords.utils.Result
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Class with methods used to interact with [the API](https://git.mdns.eu/nextcloud/passwords/-/wikis/Developers/Api)
@@ -49,6 +49,9 @@ class ApiController private constructor(context: Context) {
     private val settingsApi = SettingsApi.getInstance(server)
 
     private var sessionCode: String? = null
+    private var sessionRenewedTime: Long? = null
+
+    private var lastSuccessfulMasterPassword: String? = null
 
     val csEv1Keychain = MutableLiveData<CSEv1Keychain?>(null)
 
@@ -59,8 +62,6 @@ class ApiController private constructor(context: Context) {
     private val _sessionOpen = MutableStateFlow(false)
     val sessionOpen: StateFlow<Boolean>
         get() = _sessionOpen.asStateFlow()
-
-    private val workManager = WorkManager.getInstance(context)
 
     init {
         decryptCSEv1Keychain(
@@ -120,9 +121,11 @@ class ApiController private constructor(context: Context) {
         OkHttpRequest.Companion.LocalNetworkAccessPermissionRequiredException::class
     )
     suspend fun openSession(masterPassword: String?): Boolean = withContext(Dispatchers.Default) {
+        val effectiveMasterPassword = masterPassword ?: lastSuccessfulMasterPassword
+
         decryptCSEv1Keychain(
             preferencesManager.getCSEv1Keychain(),
-            masterPassword
+            effectiveMasterPassword
         )?.let {
             csEv1Keychain.postValue(it)
         }
@@ -130,16 +133,16 @@ class ApiController private constructor(context: Context) {
         val requestResult = sessionApi.requestSession()
 
         val secretResult = if (requestResult is Result.Success) {
-            requestResult.data.solve(masterPassword)
+            requestResult.data.solve(effectiveMasterPassword)
         } else {
             // Error opening session
             if (requestResult is Result.Error) {
                 // Could not open session, try to use cached keychain
                 preferencesManager.getCSEv1Keychain()?.let { cachedKeychain ->
-                    if (masterPassword == null) {
+                    if (effectiveMasterPassword == null) {
                         throw PWDv1ChallengeMasterKeyNeededException()
                     } else {
-                        decryptCSEv1Keychain(cachedKeychain, masterPassword)?.let {
+                        decryptCSEv1Keychain(cachedKeychain, effectiveMasterPassword)?.let {
                             csEv1Keychain.postValue(it)
                         } ?: throw PWDv1ChallengeMasterKeyInvalidException() // Could not decrypt
                     }
@@ -199,20 +202,123 @@ class ApiController private constructor(context: Context) {
         preferencesManager.setCSEv1Keychain(encryptedKeychainJson)
 
         encryptedKeychainJson.let {
-            masterPassword?.let { masterPassword ->
+            effectiveMasterPassword?.let { masterPassword ->
                 val keysJson = CSEv1Keychain.decryptJson(encryptedKeychainJson, masterPassword)
                 csEv1Keychain.postValue(CSEv1Keychain.fromJson(keysJson))
+                lastSuccessfulMasterPassword = masterPassword
             }
         }
         sessionCode = newSessionCode
-        serverSettings.value?.let { settings ->
-            val keepAliveDelay = (settings.sessionLifetime * 3 / 4 * 1000).toLong()
-            workManager.cancelAllWorkByTag(KeepAliveWorker.TAG)
-            workManager.enqueue(KeepAliveWorker.getRequest(keepAliveDelay, newSessionCode))
-        }
+        sessionRenewedTime = System.currentTimeMillis()
+        keepAlive() // Start keepAlive job
 
         _sessionOpen.emit(true)
         return@withContext true
+    }
+
+    /**
+     *
+     */
+    private suspend fun <T> executeWithSessionRetry(
+        block: suspend (sessionCode: String?) -> Result<T>
+    ): Result<T> {
+        if (!_sessionOpen.value) {
+            val reopened = openSession(lastSuccessfulMasterPassword)
+            if (!reopened) return Result.Error(Error.API_NO_SESSION)
+        }
+
+        val result = block(sessionCode)
+
+        if (result is Result.Error && result.code == Error.API_NO_SESSION) {
+            val reopened = openSession(lastSuccessfulMasterPassword)
+            if (reopened) {
+                return block(sessionCode)
+            }
+        }
+
+        return result
+    }
+
+    /**
+     * Sends a request to the api to keep the session alive. For this to be called, a session
+     * needs to be open.
+     *
+     * @param sessionCode The session code of the current session.
+     * @return A boolean indicating if the request was successful.
+     */
+    suspend fun keepAlive(sessionCode: String): Boolean {
+        val keepAliveRequest = withContext(Dispatchers.IO) {
+            sessionApi.keepAlive(sessionCode)
+        }
+        if (keepAliveRequest) {
+            sessionRenewedTime = System.currentTimeMillis()
+            return true
+        } else {
+            return false
+        }
+    }
+
+    /**
+     * Sends a request to the api to keep the session alive, or schedules the request if not due.
+     * For this to be called, a session needs to be open.
+     *
+     * @return A boolean indicating if the request was successful.
+     */
+    suspend fun keepAlive(): Boolean {
+        val sessionCode = this.sessionCode
+        val sessionRenewedTime = this.sessionRenewedTime
+
+        if (!sessionOpen.value) return false
+        if (sessionRenewedTime == null || sessionCode == null) return true //No session
+
+        val sessionLifetime = (serverSettings.value?.sessionLifetime ?: 600).toLong() * 1000
+        val sessionExpirationTime = sessionRenewedTime + sessionLifetime
+
+        val currentTime = System.currentTimeMillis()
+        if (currentTime > sessionExpirationTime) return false //Already expired
+        else if (sessionExpirationTime - currentTime < 30000) {
+            //Renew due in 30 seconds
+            return keepAlive(sessionCode)
+        }
+        else {
+            //Not due to renew. Schedule
+            val delayUntilRenew = (sessionExpirationTime - 30000L) - currentTime
+            scheduleForegroundKeepAlive(delayUntilRenew)
+            return true
+        }
+    }
+
+    private var foregroundKeepAliveJob: Job? = null
+
+    /**
+     * Schedules a keepalive request
+     */
+    fun scheduleForegroundKeepAlive(keepAliveDelay: Long) {
+        cancelForegroundKeepAlive()
+        foregroundKeepAliveJob = CoroutineScope(Dispatchers.IO).launch {
+            delay(keepAliveDelay.milliseconds)
+            var success = keepAlive()
+
+            var retryCount = 0
+
+            while(!success && retryCount < 3) {
+                delay(5.seconds)
+                success = keepAlive()
+                retryCount++
+            }
+
+            if (!success) {
+                // Session expired during active use, attempt re-open
+                if (!openSession(lastSuccessfulMasterPassword)) {
+                    _sessionOpen.emit(false)
+                }
+            }
+        }
+    }
+
+    fun cancelForegroundKeepAlive() {
+        foregroundKeepAliveJob?.cancel()
+        foregroundKeepAliveJob = null
     }
 
     /**
@@ -221,6 +327,9 @@ class ApiController private constructor(context: Context) {
      * @return A boolean indicating if the session was successfully closed.
      */
     suspend fun closeSession(): Boolean {
+        cancelForegroundKeepAlive()
+        sessionRenewedTime = null
+        lastSuccessfulMasterPassword = null
         return if (sessionCode == null || sessionCode?.let { code -> sessionApi.closeSession(code) } == true) {
             _sessionOpen.emit(false)
             preferencesManager.setCSEv1Keychain(null)
@@ -231,20 +340,14 @@ class ApiController private constructor(context: Context) {
         }
     }
 
-    suspend fun clearSession() {
-        _sessionOpen.emit(false)
-        sessionCode = null
-    }
-
     /**
      * Gets a list of the user passwords via the [PasswordsApi] class. This can only be called when a
      * session is open, otherwise an error is thrown.
      *
      * @return A result with the list of passwords if success, or an error code otherwise.
      */
-    suspend fun listPasswords(): Result<List<Password>> {
-        if (!sessionOpen.value) return Result.Error(Error.API_NO_SESSION)
-        return passwordsApi.list(sessionCode)
+    suspend fun listPasswords(): Result<List<Password>> = executeWithSessionRetry { code ->
+        passwordsApi.list(code)
     }
 
     /**
@@ -253,9 +356,8 @@ class ApiController private constructor(context: Context) {
      *
      * @return A result with the list of trashed passwords if success, or an error code otherwise.
      */
-    suspend fun listTrashedPasswords(): Result<List<Password>> {
-        if (!sessionOpen.value) return Result.Error(Error.API_NO_SESSION)
-        return passwordsApi.listTrashed(sessionCode)
+    suspend fun listTrashedPasswords(): Result<List<Password>> = executeWithSessionRetry { code ->
+        passwordsApi.listTrashed(code)
     }
 
     /**
@@ -264,9 +366,8 @@ class ApiController private constructor(context: Context) {
      *
      * @return A result with the list of folders if success, or an error code otherwise.
      */
-    suspend fun listFolders(): Result<List<Folder>> {
-        if (!sessionOpen.value) return Result.Error(Error.API_NO_SESSION)
-        return foldersApi.list(sessionCode)
+    suspend fun listFolders(): Result<List<Folder>> = executeWithSessionRetry { code ->
+        foldersApi.list(code)
     }
 
     /**
@@ -277,8 +378,9 @@ class ApiController private constructor(context: Context) {
      * @return A boolean stating whether the password was successfully created.
      */
     suspend fun createPassword(newPassword: NewPassword): Boolean {
-        if (!sessionOpen.value) return false
-        val result = passwordsApi.create(newPassword, sessionCode)
+        val result = executeWithSessionRetry { code ->
+            passwordsApi.create(newPassword, code)
+        }
         return result is Result.Success
     }
 
@@ -290,8 +392,9 @@ class ApiController private constructor(context: Context) {
      * @return A boolean stating whether the password was successfully updated.
      */
     suspend fun updatePassword(updatedPassword: UpdatedPassword): Boolean {
-        if (!sessionOpen.value) return false
-        val result = passwordsApi.update(updatedPassword, sessionCode)
+        val result = executeWithSessionRetry { code ->
+            passwordsApi.update(updatedPassword, code)
+        }
         return result is Result.Success
     }
 
@@ -304,8 +407,9 @@ class ApiController private constructor(context: Context) {
      * @return A boolean stating whether the password was successfully deleted.
      */
     suspend fun deletePassword(deletedPassword: DeletedPassword): Boolean {
-        if (!sessionOpen.value) return false
-        val result = passwordsApi.delete(deletedPassword, sessionCode)
+        val result = executeWithSessionRetry { code ->
+            passwordsApi.delete(deletedPassword, code)
+        }
         return result is Result.Success
     }
 
@@ -317,8 +421,9 @@ class ApiController private constructor(context: Context) {
      * @return A boolean stating whether the password was successfully restored.
      */
     suspend fun restorePassword(deletedPassword: DeletedPassword): Boolean {
-        if (!sessionOpen.value) return false
-        val result = passwordsApi.restore(deletedPassword, sessionCode)
+        val result = executeWithSessionRetry { code ->
+            passwordsApi.restore(deletedPassword, code)
+        }
         return result is Result.Success
     }
 
@@ -333,8 +438,9 @@ class ApiController private constructor(context: Context) {
         includeDigits: Boolean,
         includeSymbols: Boolean
     ): String? {
-        if (!sessionOpen.value) return null
-        val result = serviceApi.password(strength, includeDigits, includeSymbols, sessionCode)
+        val result = executeWithSessionRetry { code ->
+            serviceApi.password(strength, includeDigits, includeSymbols, code)
+        }
         return if (result is Result.Success) result.data else null
     }
 
@@ -346,8 +452,9 @@ class ApiController private constructor(context: Context) {
      * @return A boolean stating whether the folder was successfully created.
      */
     suspend fun createFolder(newFolder: NewFolder): Boolean {
-        if (!sessionOpen.value) return false
-        val result = foldersApi.create(newFolder, sessionCode)
+        val result = executeWithSessionRetry { code ->
+            foldersApi.create(newFolder, code)
+        }
         return result is Result.Success
     }
 
@@ -359,8 +466,9 @@ class ApiController private constructor(context: Context) {
      * @return A boolean stating whether the folder was successfully updated.
      */
     suspend fun updateFolder(updatedFolder: UpdatedFolder): Boolean {
-        if (!sessionOpen.value) return false
-        val result = foldersApi.update(updatedFolder, sessionCode)
+        val result = executeWithSessionRetry { code ->
+            foldersApi.update(updatedFolder, code)
+        }
         return result is Result.Success
     }
 
@@ -372,8 +480,9 @@ class ApiController private constructor(context: Context) {
      * @return A boolean stating whether the folder was successfully deleted.
      */
     suspend fun deleteFolder(deletedFolder: DeletedFolder): Boolean {
-        if (!sessionOpen.value) return false
-        val result = foldersApi.delete(deletedFolder, sessionCode)
+        val result = executeWithSessionRetry { code ->
+            foldersApi.delete(deletedFolder, code)
+        }
         return result is Result.Success
     }
 

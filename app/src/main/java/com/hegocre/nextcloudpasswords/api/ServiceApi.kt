@@ -1,6 +1,5 @@
 package com.hegocre.nextcloudpasswords.api
 
-import android.util.Log
 import com.hegocre.nextcloudpasswords.BuildConfig
 import com.hegocre.nextcloudpasswords.data.password.GeneratedPassword
 import com.hegocre.nextcloudpasswords.data.password.RequestedPassword
@@ -58,7 +57,7 @@ class ServiceApi private constructor(private val server: Server) {
             }
 
             if (code != 200) {
-                Log.d("SERVICE API", "Code response $code")
+                if (code == 412) return Result.Error(Error.API_NO_SESSION)
                 return Result.Error(Error.API_BAD_RESPONSE)
             }
 
@@ -88,7 +87,7 @@ class ServiceApi private constructor(private val server: Server) {
             Locale.getDefault(),
             FAVICON_URL,
             URLEncoder.encode(url, "utf-8"),
-            256
+            32
         )
 
     fun getAvatarUrl(): String =
@@ -96,7 +95,7 @@ class ServiceApi private constructor(private val server: Server) {
             Locale.getDefault(),
             AVATAR_URL,
             URLEncoder.encode(server.username, "utf-8"),
-            256
+            32
         )
 
     companion object {

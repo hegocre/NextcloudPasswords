@@ -420,6 +420,23 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun onResume() {
+        viewModelScope.launch {
+            try {
+                if (!apiController.keepAlive()) {
+                    openSession(masterPassword.value)
+                }
+            } catch (ex: Exception) {
+                _showSessionOpenError.emit(true)
+                ex.printStackTrace()
+            }
+        }
+    }
+
+    fun onPause() {
+        apiController.cancelForegroundKeepAlive()
+    }
+
     override fun onCleared() {
         apiController
     }

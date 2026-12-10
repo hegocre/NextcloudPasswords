@@ -50,7 +50,10 @@ class FoldersApi private constructor(private var server: Server) {
                 apiResponse.close()
             }
 
-            if (code != 200) return Result.Error(Error.API_BAD_RESPONSE)
+            if (code != 200){
+                if (code == 412) return Result.Error(Error.API_NO_SESSION)
+                return Result.Error(Error.API_BAD_RESPONSE)
+            }
 
             withContext(Dispatchers.Default) {
                 Result.Success(Json.decodeFromString(body))
@@ -103,6 +106,7 @@ class FoldersApi private constructor(private var server: Server) {
             }
 
             if (code != 201) {
+                if (code == 412) return Result.Error(Error.API_NO_SESSION)
                 return Result.Error(Error.API_BAD_RESPONSE)
             }
 
@@ -155,6 +159,7 @@ class FoldersApi private constructor(private var server: Server) {
             }
 
             if (code != 200) {
+                if (code == 412) return Result.Error(Error.API_NO_SESSION)
                 return Result.Error(Error.API_BAD_RESPONSE)
             }
 
@@ -206,6 +211,7 @@ class FoldersApi private constructor(private var server: Server) {
             }
 
             if (code != 200) {
+                if (code == 412) return Result.Error(Error.API_NO_SESSION)
                 return Result.Error(Error.API_BAD_RESPONSE)
             }
 
