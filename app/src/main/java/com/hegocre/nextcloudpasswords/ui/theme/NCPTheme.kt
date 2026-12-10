@@ -1,6 +1,8 @@
 package com.hegocre.nextcloudpasswords.ui.theme
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
@@ -94,7 +96,8 @@ fun NextcloudPasswordsTheme(
 
         if (!view.isInEditMode) {
             SideEffect {
-                val window = (view.context as Activity).window
+                val activity = view.context.findActivity() ?: return@SideEffect
+                val window = activity.window
                 val insetsController = WindowCompat.getInsetsController(window, view)
                 insetsController.isAppearanceLightStatusBars = colorScheme.isLight()
 
@@ -145,6 +148,12 @@ val ColorScheme.statusBreached: Color
     get() {
         return if (isLight()) Red500 else Red200
     }
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
 
 object NCPTheme {
     const val SYSTEM = "system_theme"

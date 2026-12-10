@@ -133,7 +133,7 @@ fun MixedLazyColumn(
         val folderCount = folders?.size ?: 0
         val rowCount = folderCount + (passwords?.size ?: 0)
         folders?.let {
-            itemsIndexed(items = it, key = { _, folder -> folder.id }) { index, folder ->
+            itemsIndexed(items = it, key = { _, folder -> "folder_${folder.id}" }) { index, folder ->
                 FolderRow(
                     folder = folder,
                     passwordCount = folderPasswordCounts?.let { folderPasswordCounts[folder.id] ?: 0 },
@@ -144,7 +144,7 @@ fun MixedLazyColumn(
             }
         }
         passwords?.let {
-            itemsIndexed(items = it, key = { _, password -> password.id }) { index, password ->
+            itemsIndexed(items = it, key = { _, password -> "password_${password.id}" }) { index, password ->
                 PasswordRow(
                     password = password,
                     shouldShowIcon = shouldShowIcon,
