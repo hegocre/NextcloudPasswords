@@ -18,6 +18,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -53,16 +54,17 @@ fun PasswordDetailPane(
     modifier: Modifier = Modifier,
     content: @Composable (contentModifier: Modifier) -> Unit
 ) {
-    // The pane shares the background of the bars around it, so it blends in rather than floating
+    val screenWidth = LocalWindowInfo.current.containerDpSize.width
+    val panelWidth = screenWidth * 0.4f
+
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainer,
         modifier = modifier
             .windowInsetsPadding(
                 WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)
             )
-            // The top margin lines the pane up with the search field next to it
             .padding(top = 8.dp, end = 16.dp)
-            .width(400.dp)
+            .width(panelWidth)
             .fillMaxHeight()
     ) {
         Column {
@@ -75,7 +77,7 @@ fun PasswordDetailPane(
                     contentDescription = stringResource(id = R.string.action_close_password_details)
                 )
             }
-            // The details scroll their own content below a fixed header
+
             content(
                 Modifier
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
