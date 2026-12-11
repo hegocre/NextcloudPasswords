@@ -29,6 +29,9 @@
     <string name="preferences_category_autofill_service">Dienst für automatisches Ausfüllen</string>
     <string name="action_save">Speichern</string>
     <string name="action_edit_password">Passwort bearbeiten</string>
+    <string name="action_close_password_details">Passwortdetails schließen</string>
+    <string name="action_search_with_count">Suche (%1$d)</string>
+    <string name="action_search_in_folder_with_count">Suche in %1$s (%2$d)</string>
     <string name="password_folder_attr_label">Name</string>
     <string name="custom_field_label">Name</string>
     <string name="password_attr_username">Benutzername</string>
