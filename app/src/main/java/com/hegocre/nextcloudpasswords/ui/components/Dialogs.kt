@@ -20,6 +20,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
@@ -31,7 +36,6 @@ import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -42,6 +46,7 @@ import androidx.compose.material3.ListItem
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
@@ -73,11 +78,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.core.text.isDigitsOnly
 import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.FoldersApi
 import com.hegocre.nextcloudpasswords.data.folder.Folder
@@ -95,8 +99,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun MasterPasswordDialog(
-    masterPassword: String,
-    setMasterPassword: (String) -> Unit,
+    masterPasswordTextState: TextFieldState,
     savePassword: Boolean,
     setSavePassword: (Boolean) -> Unit,
     onOkClick: () -> Unit,
@@ -124,11 +127,10 @@ fun MasterPasswordDialog(
                     }
                 }
 
-                OutlinedTextFieldWithCaption(
-                    text = masterPassword,
-                    onValueChange = setMasterPassword,
-                    visualTransformation = if (showPassword)
-                        VisualTransformation.None else PasswordVisualTransformation(),
+                OutlinedSecureTextFieldWithCaption(
+                    state = masterPasswordTextState,
+                    textObfuscationMode = if (showPassword) TextObfuscationMode.Visible
+                        else TextObfuscationMode.System,
                     keyboardType = KeyboardType.Password,
                     label = stringResource(R.string.dialog_master_password_title),
                     trailingIcon = {
@@ -298,7 +300,6 @@ fun DiscardChangesDialog(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddCustomFieldDialog(
     onAddClick: (String, String) -> Unit,
@@ -410,7 +411,6 @@ fun AddCustomFieldDialog(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditOtpDialog(
     onSaveClick: (OTP) -> Unit,
@@ -429,7 +429,8 @@ fun EditOtpDialog(
         OTP.Companion.Algorithm.SHA512 to OTP.Companion.Algorithm.SHA512.uppercase()
     )
 
-    val (secret, setSecret) = remember { mutableStateOf(currentOtp.secret) }
+    //val (secret, setSecret) = remember { mutableStateOf(currentOtp.secret) }
+    val secretTextState = rememberTextFieldState(initialText = currentOtp.secret)
     val (type, setType) = remember { mutableStateOf(currentOtp.type) }
     val (algorithm, setAlgorithm) = remember { mutableStateOf(currentOtp.algorithm) }
     val (digits, setDigits) = remember { mutableStateOf(currentOtp.digits.toString()) }
@@ -469,7 +470,7 @@ fun EditOtpDialog(
                                 if (otpUri != null) {
                                     try {
                                         val otp = OTP.fromUrl(otpUri)
-                                        setSecret(otp.secret)
+                                        secretTextState.setTextAndPlaceCursorAtEnd(otp.secret)
                                         setType(otp.type)
                                         setAlgorithm(otp.algorithm)
                                         setDigits(otp.digits.toString())
@@ -516,25 +517,21 @@ fun EditOtpDialog(
                         )
                 ) {
                     var showSecret by rememberSaveable { mutableStateOf(false) }
-                    OutlinedTextField(
-                        value = secret,
-                        onValueChange = setSecret,
-                        singleLine = true,
-                        maxLines = 1,
+                    OutlinedSecureTextField(
+                        state = secretTextState,
                         textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.dejavu_sans_mono))),
                         label = { Text(text = stringResource(R.string.otp_secret)) },
-                        isError = showInputErrors && !secret.isValidSecret(),
-                        supportingText = if (showInputErrors && secret.isBlank()) {
+                        isError = showInputErrors && !secretTextState.text.toString().isValidSecret(),
+                        supportingText = if (showInputErrors && secretTextState.text.isBlank()) {
                             {
                                 Text(text = stringResource(id = R.string.error_field_cannot_be_empty))
                             }
-                        } else if (showInputErrors && !secret.isValidSecret()) {
+                        } else if (showInputErrors && !secretTextState.text.toString().isValidSecret()) {
                             {
                                 Text(text = stringResource(R.string.error_invalid_secret))
                             }
                         } else null,
-                        visualTransformation = if (showSecret)
-                            VisualTransformation.None else PasswordVisualTransformation(),
+                        textObfuscationMode = if (showSecret) TextObfuscationMode.Visible else TextObfuscationMode.System,
                         trailingIcon = {
                             IconButton(onClick = { showSecret = !showSecret }) {
                                 Icon(
@@ -695,7 +692,7 @@ fun EditOtpDialog(
 
                     TextButton(
                         onClick = {
-                            if (!secret.isValidSecret() ||
+                            if (!secretTextState.text.toString().isValidSecret() ||
                                 (digits.toIntOrNull() ?: 6) !in 6..9 ||
                                 (type == OTP.Companion.Type.TOTP && (period.toIntOrNull() ?: 30) < 1) ||
                                 (type == OTP.Companion.Type.HOTP && (counter.toLongOrNull() ?: 30L) < 0)
@@ -703,7 +700,7 @@ fun EditOtpDialog(
                                 showInputErrors = true
                             } else {
                                 onSaveClick(
-                                    OTP(secret,
+                                    OTP(secretTextState.text.toString(),
                                         type,
                                         algorithm,
                                         digits.toIntOrNull() ?: 6,
@@ -788,7 +785,7 @@ fun SelectFolderDialog(
                                                 .padding(8.dp)
                                         )
                                     },
-                                    headlineContent = {
+                                    content = {
                                         Text(text = "..")
                                     },
                                     modifier = Modifier.clickable {
@@ -836,7 +833,7 @@ fun InputPasscodeDialog(
     val requester = remember { FocusRequester() }
 
     var showPasscode by rememberSaveable { mutableStateOf(false) }
-    val (passcode, setPasscode) = remember { mutableStateOf("") }
+    val passcodeTextStatus = rememberTextFieldState()
 
     var showEmptyError by rememberSaveable {
         mutableStateOf(false)
@@ -866,22 +863,13 @@ fun InputPasscodeDialog(
                     }
                 }
 
-                OutlinedTextField(
+                OutlinedSecureTextField(
                     modifier = Modifier
                         .padding(bottom = 16.dp, top = 8.dp)
                         .focusRequester(requester),
-                    value = passcode,
-                    onValueChange = { newPasscode ->
-                        if (newPasscode.length <= 16 &&
-                            (newPasscode.toIntOrNull() != null || newPasscode.isEmpty())
-                        ) {
-                            setPasscode(newPasscode)
-                        }
-                    },
-                    singleLine = true,
-                    maxLines = 1,
+                    state = passcodeTextStatus,
                     label = { Text(text = stringResource(id = R.string.passcode)) },
-                    isError = showEmptyError && passcode.isBlank(),
+                    isError = showEmptyError && passcodeTextStatus.text.isBlank(),
                     keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Number),
                     trailingIcon = {
                         IconButton(onClick = { showPasscode = !showPasscode }) {
@@ -892,17 +880,22 @@ fun InputPasscodeDialog(
                             )
                         }
                     },
-                    visualTransformation = if (showPasscode)
-                        VisualTransformation.None else PasswordVisualTransformation(),
+                    textObfuscationMode = if (showPasscode) TextObfuscationMode.Visible
+                        else TextObfuscationMode.System,
+                    inputTransformation = InputTransformation {
+                        if (length > 16 || !(asCharSequence().isDigitsOnly() || asCharSequence().isEmpty())) {
+                            revertAllChanges()
+                        }
+                    }
                 )
 
 
                 TextButton(
                     onClick = {
-                        if (passcode.length < 4 || passcode.toIntOrNull() == null) {
+                        if (passcodeTextStatus.text.length < 4 || passcodeTextStatus.text.toString().toIntOrNull() == null) {
                             showEmptyError = true
                         } else {
-                            onInputPasscode(passcode)
+                            onInputPasscode(passcodeTextStatus.text.toString())
                         }
                     },
                     modifier = Modifier
@@ -975,7 +968,6 @@ fun ListPreferenceDialog(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PasswordGenerationDialog(
     onGenerate: (Int, Boolean, Boolean) -> Unit,
@@ -1125,8 +1117,7 @@ fun PasswordGenerationDialog(
 fun MasterPasswordDialogPreview() {
     NextcloudPasswordsTheme {
         MasterPasswordDialog(
-            masterPassword = "",
-            setMasterPassword = {},
+            masterPasswordTextState = rememberTextFieldState(),
             savePassword = false,
             setSavePassword = {},
             onOkClick = {}

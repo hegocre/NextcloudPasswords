@@ -668,7 +668,7 @@ fun PasswordTextField(
     fontFamily: FontFamily? = null,
 ) {
     ListItem(
-        headlineContent = {
+        content = {
             Text(
                 text = text,
                 maxLines = maxLines ?: Int.MAX_VALUE,
@@ -706,7 +706,7 @@ fun PasswordOtpField(
     fontFamily: FontFamily? = null,
 ) {
     ListItem(
-        headlineContent = {
+        content = {
             Text(
                 text = otp.formatOtp(),
                 maxLines = 1,

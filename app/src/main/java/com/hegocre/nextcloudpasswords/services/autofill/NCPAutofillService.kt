@@ -11,7 +11,6 @@ import android.service.autofill.FillResponse
 import android.service.autofill.SaveCallback
 import android.service.autofill.SaveRequest
 import android.util.Log
-import android.annotation.TargetApi
 import androidx.lifecycle.asFlow
 import com.hegocre.nextcloudpasswords.api.ApiController
 import com.hegocre.nextcloudpasswords.data.password.Password
@@ -30,13 +29,14 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.CancellationException
 import android.content.IntentSender
+import androidx.annotation.RequiresApi
 import com.hegocre.nextcloudpasswords.utils.AutofillData
 import com.hegocre.nextcloudpasswords.utils.PasswordAutofillData
 import com.hegocre.nextcloudpasswords.utils.SaveData
 import com.hegocre.nextcloudpasswords.utils.ListDecryptionStateNonNullable
 import com.hegocre.nextcloudpasswords.R
 
-@TargetApi(Build.VERSION_CODES.O)
+@RequiresApi(Build.VERSION_CODES.O)
 class NCPAutofillService : AutofillService() {
     private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(Dispatchers.Default + serviceJob)
@@ -178,8 +178,7 @@ class NCPAutofillService : AutofillService() {
         }
 
         // must go to the main app only if there are no passwords to show, and some were not decrypted
-        val needsAppForMasterPassword = if (filteredList.isEmpty()) currentState.notAllDecrypted
-                                        else false
+        val needsAppForMasterPassword = filteredList.isEmpty() && currentState.notAllDecrypted
 
         Log.d(TAG, "Passwords filtered and sorted")
 

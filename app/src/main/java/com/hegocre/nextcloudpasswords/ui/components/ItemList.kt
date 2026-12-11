@@ -236,7 +236,7 @@ fun PasswordRow(
                     onPasswordLongClick?.invoke(password)
                 }
             ),
-        headlineContent = {
+        content = {
             Text(
                 text = password.label,
             )
@@ -350,7 +350,7 @@ fun PasswordOTPRow(
                 }
 
                 ListItem(
-                    headlineContent = {
+                    content = {
                         Text(
                             text = "${password.label} (${password.username})",
                             style = LocalTextStyle.current.copy(fontSize = 12.sp, lineHeight = 20.sp)
@@ -523,7 +523,7 @@ fun FolderRow(
                     .padding(8.dp)
             )
         },
-        headlineContent = {
+        content = {
             Text(text = folder.label)
         },
         trailingContent = passwordCount?.let { count ->
