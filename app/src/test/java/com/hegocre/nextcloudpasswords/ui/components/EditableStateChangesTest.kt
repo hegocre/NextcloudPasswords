@@ -1,5 +1,7 @@
 package com.hegocre.nextcloudpasswords.ui.components
 
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.SaverScope
 import com.hegocre.nextcloudpasswords.data.password.CustomField
@@ -26,7 +28,7 @@ class EditableStateChangesTest {
     fun editedPasswordHasChanges() {
         val state = EditablePasswordState(null)
 
-        state.label = "Nextcloud"
+        state.label.setTextAndPlaceCursorAtEnd("Nextcloud")
 
         assertTrue(state.hasChanges())
     }
@@ -35,8 +37,8 @@ class EditableStateChangesTest {
     fun passwordEditedBackToOriginalHasNoChanges() {
         val state = EditablePasswordState(null)
 
-        state.label = "Nextcloud"
-        state.label = ""
+        state.label.setTextAndPlaceCursorAtEnd("Nextcloud")
+        state.label.setTextAndPlaceCursorAtEnd("")
 
         assertFalse(state.hasChanges())
     }
@@ -45,14 +47,14 @@ class EditableStateChangesTest {
     fun addedCustomFieldIsAChange() {
         val state = EditablePasswordState(null)
 
-        state.customFields.add(CustomField("PIN", CustomField.TYPE_SECRET, "1234"))
+        state.customFields.add(Triple("PIN", CustomField.TYPE_SECRET, TextFieldState("1234")))
 
         assertTrue(state.hasChanges())
     }
 
     @Test
     fun restoredPasswordKeepsItsChanges() {
-        val state = EditablePasswordState(null).apply { username = "admin" }
+        val state = EditablePasswordState(null).apply { username.setTextAndPlaceCursorAtEnd("admin") }
 
         val restored = state.restoredBy(EditablePasswordState.Saver)
 

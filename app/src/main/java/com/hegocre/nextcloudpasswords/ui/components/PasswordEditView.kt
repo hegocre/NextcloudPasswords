@@ -18,6 +18,10 @@ import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Casino
 import androidx.compose.material.icons.filled.Delete
@@ -31,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,8 +58,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.hegocre.nextcloudpasswords.R
@@ -78,43 +81,46 @@ class EditablePasswordState(
     originalPassword: Password?,
     defaultFolder: String = FoldersApi.DEFAULT_FOLDER_UUID
 ) {
-    var password by mutableStateOf(originalPassword?.password ?: "")
-    var label by mutableStateOf(originalPassword?.label ?: "")
-    var username by mutableStateOf(originalPassword?.username ?: "")
-    var url by mutableStateOf(originalPassword?.url ?: "")
-    var notes by mutableStateOf(originalPassword?.notes ?: "")
-    var folder by mutableStateOf(originalPassword?.folder ?: defaultFolder)
+    val password = TextFieldState(originalPassword?.password ?: "") //by mutableStateOf(originalPassword?.password ?: "")
+    var label = TextFieldState(originalPassword?.label ?: "")
+    var username = TextFieldState(originalPassword?.username ?: "")
+    var url = TextFieldState(originalPassword?.url ?: "")
+    var notes = TextFieldState(originalPassword?.notes ?: "")
+    var folder = TextFieldState(originalPassword?.folder ?: defaultFolder)
     var customFields =
         if (originalPassword?.customFields?.isBlank() == true) mutableStateListOf() else
         Json.decodeFromString<List<CustomField>>(originalPassword?.customFields ?: "[]")
+            .map { Triple(it.type, it.label, TextFieldState(it.value)) }
             .toMutableStateList()
     var favorite by mutableStateOf(originalPassword?.favorite ?: false)
     var replyAutofill = false
     private var originalValues = editableValues()
 
     private fun editableValues(): List<String> = listOf(
-        password, label, username, url, notes, folder,
-        Json.encodeToString(customFields.toList()), favorite.toString()
+        password.text.toString(), label.text.toString(), username.text.toString(),
+        url.text.toString(), notes.text.toString(), folder.text.toString(),
+        Json.encodeToString(customFields.map { CustomField(it.second, it.first, it.third.text.toString()) }
+            .toList()), favorite.toString()
     )
 
     fun hasChanges(): Boolean = editableValues() != originalValues
 
     fun isValid(): Boolean {
-        if (label.isBlank())
+        if (label.text.isBlank())
             return false
-        if (password.isBlank())
+        if (password.text.isBlank())
             return false
-        if (!url.isValidURL())
+        if (!url.text.toString().isValidURL())
             return false
         for ((_, type, value) in customFields) {
             when (type) {
                 CustomField.TYPE_URL -> {
-                    if (!value.isValidURL())
+                    if (!value.text.toString().isValidURL())
                         return false
                 }
 
                 CustomField.TYPE_EMAIL -> {
-                    if (!value.isValidEmail())
+                    if (!value.text.toString().isValidEmail())
                         return false
                 }
             }
@@ -129,14 +135,15 @@ class EditablePasswordState(
             },
             restore = {
                 EditablePasswordState(null).apply {
-                    password = it[0]
-                    label = it[1]
-                    username = it[2]
-                    url = it[3]
-                    notes = it[4]
-                    folder = it[5]
-                    customFields =
-                        Json.decodeFromString<List<CustomField>>(it[6]).toMutableStateList()
+                    password.setTextAndPlaceCursorAtEnd(it[0])
+                    label.setTextAndPlaceCursorAtEnd(it[1])
+                    username.setTextAndPlaceCursorAtEnd(it[2])
+                    url.setTextAndPlaceCursorAtEnd(it[3])
+                    notes.setTextAndPlaceCursorAtEnd(it[4])
+                    folder.setTextAndPlaceCursorAtEnd(it[5])
+                    customFields = Json.decodeFromString<List<CustomField>>(it[6])
+                        .map { customField -> Triple(customField.type, customField.label,
+                            TextFieldState(customField.value)) }.toMutableStateList()
                     favorite = it[7].toBooleanStrictOrNull() ?: false
                     replyAutofill = it[8].toBooleanStrictOrNull() ?: false
                     originalValues = it.subList(9, it.size)
@@ -211,10 +218,10 @@ fun EditablePasswordView(
 
     val otp by remember {
         derivedStateOf {
-            editablePasswordState.customFields.find { it.label == OTP.CUSTOM_FIELD_LABEL }
+            editablePasswordState.customFields.find { it.second == OTP.CUSTOM_FIELD_LABEL }
                 ?.let {
                     try {
-                        Json.decodeFromString<OTP>(it.value)
+                        Json.decodeFromString<OTP>(it.third.text.toString())
                     } catch (_: Exception) {
                         null
                     }
@@ -263,17 +270,15 @@ fun EditablePasswordView(
 
         item(key = "password_label") {
             OutlinedTextField(
-                value = editablePasswordState.label,
-                onValueChange = { newText -> editablePasswordState.label = newText },
+                state = editablePasswordState.label,
                 label = { Text(text = stringResource(id = R.string.password_folder_attr_label)) },
-                singleLine = true,
-                maxLines = 1,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)
                     .padding(horizontal = 16.dp),
-                isError = showFieldErrors && editablePasswordState.label.isBlank(),
-                supportingText = if (showFieldErrors && editablePasswordState.label.isBlank()) {
+                isError = showFieldErrors && editablePasswordState.label.text.isBlank(),
+                supportingText = if (showFieldErrors && editablePasswordState.label.text.isBlank()) {
                     {
                         Text(text = stringResource(id = R.string.error_field_cannot_be_empty))
                     }
@@ -283,11 +288,9 @@ fun EditablePasswordView(
 
         item(key = "password_username") {
             OutlinedTextField(
-                value = editablePasswordState.username,
-                onValueChange = { newText -> editablePasswordState.username = newText },
+                state = editablePasswordState.username,
                 label = { Text(text = stringResource(id = R.string.password_attr_username)) },
-                singleLine = true,
-                maxLines = 1,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)
@@ -309,13 +312,10 @@ fun EditablePasswordView(
                 mutableStateOf(false)
             }
 
-            OutlinedTextField(
-                value = editablePasswordState.password,
-                onValueChange = { newText -> editablePasswordState.password = newText },
+            OutlinedSecureTextField(
+                state  = editablePasswordState.password,
                 textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.dejavu_sans_mono))),
                 label = { Text(text = stringResource(id = R.string.password_attr_password)) },
-                singleLine = true,
-                maxLines = 1,
                 trailingIcon = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (isGenerating) {
@@ -348,14 +348,13 @@ fun EditablePasswordView(
                     }
                 },
                 keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Password),
-                visualTransformation = if (showPassword)
-                    VisualTransformation.None else PasswordVisualTransformation(),
+                textObfuscationMode = if (showPassword) TextObfuscationMode.Visible else TextObfuscationMode.System,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)
                     .padding(horizontal = 16.dp),
-                isError = showFieldErrors && editablePasswordState.password.isBlank(),
-                supportingText = if (showFieldErrors && editablePasswordState.password.isBlank()) {
+                isError = showFieldErrors && editablePasswordState.password.text.isBlank(),
+                supportingText = if (showFieldErrors && editablePasswordState.password.text.isBlank()) {
                     {
                         Text(text = stringResource(id = R.string.error_field_cannot_be_empty))
                     }
@@ -378,7 +377,7 @@ fun EditablePasswordView(
                                         Toast.LENGTH_LONG
                                     ).show()
                                 } else {
-                                    editablePasswordState.password = generatedPassword
+                                    editablePasswordState.password.setTextAndPlaceCursorAtEnd(generatedPassword)
                                 }
                                 isGenerating = false
                             }
@@ -403,25 +402,23 @@ fun EditablePasswordView(
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)
                     .padding(horizontal = 16.dp),
-                visualTransformation = PasswordVisualTransformation(),
+                textObfuscationMode = TextObfuscationMode.Hidden,
                 textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.dejavu_sans_mono))),
             )
         }
 
         item(key = "password_url") {
             OutlinedTextField(
-                value = editablePasswordState.url,
-                onValueChange = { newText -> editablePasswordState.url = newText },
+                state = editablePasswordState.url,
                 label = { Text(text = stringResource(id = R.string.password_attr_url)) },
-                singleLine = true,
-                maxLines = 1,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Uri),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)
                     .padding(horizontal = 16.dp),
-                isError = showFieldErrors && !editablePasswordState.url.isValidURL(),
-                supportingText = if (showFieldErrors && !editablePasswordState.url.isValidURL()) {
+                isError = showFieldErrors && !editablePasswordState.url.text.toString().isValidURL(),
+                supportingText = if (showFieldErrors && !editablePasswordState.url.text.toString().isValidURL()) {
                     {
                         Text(text = stringResource(id = R.string.error_enter_valid_url))
                     }
@@ -431,10 +428,10 @@ fun EditablePasswordView(
 
         item(key = "password_folder") {
             OutlinedClickableTextField(
-                value = if (editablePasswordState.folder == FoldersApi.DEFAULT_FOLDER_UUID) {
+                value = if (editablePasswordState.folder.text.toString() == FoldersApi.DEFAULT_FOLDER_UUID) {
                     stringResource(id = R.string.top_level_folder_name)
                 } else {
-                    folders.firstOrNull { it.id == editablePasswordState.folder }?.label
+                    folders.firstOrNull { it.id == editablePasswordState.folder.text.toString() }?.label
                         ?: stringResource(id = R.string.top_level_folder_name)
                 },
                 label = stringResource(id = R.string.folder),
@@ -449,28 +446,18 @@ fun EditablePasswordView(
         }
 
         items(
-            items = editablePasswordState.customFields.withIndex().filterNot { it.value.label == OTP.CUSTOM_FIELD_LABEL },
-            key = { field -> "${field.index}_password_custom_${field.value.label}" }) { (index, customField) ->
-            var showValue by rememberSaveable {
-                mutableStateOf(customField.type != CustomField.TYPE_SECRET)
-            }
+            items = editablePasswordState.customFields.withIndex().filterNot { it.value.second == OTP.CUSTOM_FIELD_LABEL },
+            key = { field -> "${field.index}_password_custom_${field.value.second}" }) { (index, customField) ->
 
-            OutlinedTextField(
-                value = customField.value,
-                onValueChange = { newText ->
-                    val newElement = editablePasswordState.customFields[index].copy(value = newText)
-                    editablePasswordState.customFields[index] = newElement
-                },
-                textStyle = if (customField.type == CustomField.TYPE_SECRET)
-                    LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.dejavu_sans_mono)))
-                else
-                    LocalTextStyle.current,
-                label = { Text(text = customField.label) },
-                singleLine = true,
-                maxLines = 1,
-                trailingIcon = {
-                    Row {
-                        if (customField.type == CustomField.TYPE_SECRET) {
+            if (customField.first == CustomField.TYPE_SECRET) {
+                var showValue by rememberSaveable { mutableStateOf(false) }
+
+                OutlinedSecureTextField(
+                    state = customField.third,
+                    label = { Text(text = customField.second) },
+                    textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.dejavu_sans_mono))),
+                    trailingIcon = {
+                        Row {
                             IconButton(onClick = { showValue = !showValue }) {
                                 Icon(
                                     imageVector = if (showValue)
@@ -478,62 +465,78 @@ fun EditablePasswordView(
                                     contentDescription = stringResource(R.string.text_input_show_password_toggle)
                                 )
                             }
+                            IconButton(onClick = { editablePasswordState.customFields.removeAt(index) }) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.action_delete)
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp)
+                        .padding(horizontal = 16.dp),
+                    textObfuscationMode = if (showValue) TextObfuscationMode.Visible else TextObfuscationMode.System
+                )
+            } else {
+                OutlinedTextField(
+                    state = customField.third,
+                    label = { Text(text = customField.second) },
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    trailingIcon = {
+                        Row {
+                            IconButton(onClick = { editablePasswordState.customFields.removeAt(index) }) {
+                                Icon(
+                                    imageVector = Icons.Default.Delete,
+                                    contentDescription = stringResource(R.string.action_delete)
+                                )
+                            }
+                        }
+                    },
+                    keyboardOptions = KeyboardOptions.Default.copy(
+                        keyboardType = when (customField.first) {
+                            CustomField.TYPE_EMAIL -> KeyboardType.Email
+                            CustomField.TYPE_URL -> KeyboardType.Uri
+                            else -> KeyboardType.Text
+                        }
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 16.dp)
+                        .padding(horizontal = 16.dp),
+                    isError = when (customField.first) {
+                        CustomField.TYPE_URL -> showFieldErrors && !customField.third.text.toString().isValidURL()
+                        CustomField.TYPE_EMAIL -> showFieldErrors && !customField.third.text.toString().isValidEmail()
+                        else -> false
+                    },
+                    supportingText = when (customField.first) {
+                        CustomField.TYPE_URL -> {
+                            if (showFieldErrors && !customField.third.text.toString().isValidURL()) {
+                                {
+                                    Text(text = stringResource(id = R.string.error_enter_valid_url))
+                                }
+                            } else null
                         }
 
-                        IconButton(onClick = { editablePasswordState.customFields.removeAt(index) }) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = stringResource(R.string.action_delete)
-                            )
+                        CustomField.TYPE_EMAIL -> {
+                            if (showFieldErrors && !customField.third.text.toString().isValidEmail()) {
+                                {
+                                    Text(text = stringResource(id = R.string.error_enter_valid_email))
+                                }
+                            } else null
                         }
-                    }
-                },
-                keyboardOptions = KeyboardOptions.Default.copy(
-                    keyboardType = when (customField.type) {
-                        CustomField.TYPE_SECRET -> KeyboardType.Password
-                        CustomField.TYPE_EMAIL -> KeyboardType.Email
-                        CustomField.TYPE_URL -> KeyboardType.Uri
-                        else -> KeyboardType.Text
-                    }
-                ),
-                visualTransformation = if (showValue)
-                    VisualTransformation.None else PasswordVisualTransformation(),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 16.dp)
-                    .padding(horizontal = 16.dp),
-                isError = when (customField.type) {
-                    CustomField.TYPE_URL -> showFieldErrors && !customField.value.isValidURL()
-                    CustomField.TYPE_EMAIL -> showFieldErrors && !customField.value.isValidEmail()
-                    else -> false
-                },
-                supportingText = when (customField.type) {
-                    CustomField.TYPE_URL -> {
-                        if (showFieldErrors && !customField.value.isValidURL()) {
-                            {
-                                Text(text = stringResource(id = R.string.error_enter_valid_url))
-                            }
-                        } else null
-                    }
 
-                    CustomField.TYPE_EMAIL -> {
-                        if (showFieldErrors && !customField.value.isValidEmail()) {
-                            {
-                                Text(text = stringResource(id = R.string.error_enter_valid_email))
-                            }
-                        } else null
-                    }
-
-                    else -> null
-                },
-            )
+                        else -> null
+                    },
+                )
+            }
 
         }
 
         item(key = "password_notes") {
             OutlinedTextField(
-                value = editablePasswordState.notes,
-                onValueChange = { newText -> editablePasswordState.notes = newText },
+                state = editablePasswordState.notes,
                 label = { Text(text = stringResource(id = R.string.password_attr_notes)) },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -660,9 +663,7 @@ fun EditablePasswordView(
         AddCustomFieldDialog(
             onAddClick = { type, label ->
                 editablePasswordState.customFields.add(
-                    CustomField(
-                        type = type, label = label, value = ""
-                    )
+                    Triple(type, label, TextFieldState())
                 )
                 showAddCustomFieldDialog = false
             },
@@ -675,9 +676,9 @@ fun EditablePasswordView(
     if (showFolderDialog) {
         SelectFolderDialog(
             folders = folders,
-            currentFolder = editablePasswordState.folder,
+            currentFolder = editablePasswordState.folder.text.toString(),
             onSelectClick = { folder ->
-                editablePasswordState.folder = folder
+                editablePasswordState.folder.setTextAndPlaceCursorAtEnd(folder)
                 showFolderDialog = false
             },
             onDismissRequest = {
@@ -694,12 +695,12 @@ fun EditablePasswordView(
             },
             onSaveClick = { otp ->
                 val json = Json { explicitNulls = false }
-                val newOtpField = CustomField(
-                    type = CustomField.TYPE_DATA,
-                    label = OTP.CUSTOM_FIELD_LABEL,
-                    value = json.encodeToString(otp)
+                val newOtpField = Triple(
+                    CustomField.TYPE_DATA,
+                    OTP.CUSTOM_FIELD_LABEL,
+                    TextFieldState(json.encodeToString(otp))
                 )
-                val index = editablePasswordState.customFields.indexOfFirst { it.label == OTP.CUSTOM_FIELD_LABEL }
+                val index = editablePasswordState.customFields.indexOfFirst { it.second == OTP.CUSTOM_FIELD_LABEL }
                 if (index != -1) {
                     editablePasswordState.customFields[index] = newOtpField
                 } else {
@@ -709,7 +710,7 @@ fun EditablePasswordView(
                 showOtpDialog = false
             },
             onDeleteClick = {
-                val index = editablePasswordState.customFields.indexOfFirst { it.label == OTP.CUSTOM_FIELD_LABEL }
+                val index = editablePasswordState.customFields.indexOfFirst { it.second == OTP.CUSTOM_FIELD_LABEL }
                 if (index != -1) {
                     editablePasswordState.customFields.removeAt(index)
                 }
@@ -727,17 +728,17 @@ fun PasswordEditPreview() {
             EditablePasswordView(
                 editablePasswordState = rememberEditablePasswordState().apply {
                     customFields.add(
-                        CustomField(
-                            type = CustomField.TYPE_TEXT,
-                            label = "Custom field 1",
-                            value = ""
+                        Triple(
+                            CustomField.TYPE_TEXT,
+                            "Custom field 1",
+                            TextFieldState()
                         )
                     )
                     customFields.add(
-                        CustomField(
-                            type = CustomField.TYPE_SECRET,
-                            label = "Custom field 2",
-                            value = ""
+                        Triple(
+                            CustomField.TYPE_SECRET,
+                            "Custom field 2",
+                            TextFieldState()
                         )
                     )
                 },

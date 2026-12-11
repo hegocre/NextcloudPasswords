@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +46,7 @@ import com.hegocre.nextcloudpasswords.data.folder.DeletedFolder
 import com.hegocre.nextcloudpasswords.data.folder.Folder
 import com.hegocre.nextcloudpasswords.data.folder.NewFolder
 import com.hegocre.nextcloudpasswords.data.folder.UpdatedFolder
+import com.hegocre.nextcloudpasswords.data.password.CustomField
 import com.hegocre.nextcloudpasswords.data.password.DeletedPassword
 import com.hegocre.nextcloudpasswords.data.password.NewPassword
 import com.hegocre.nextcloudpasswords.data.password.Password
@@ -595,23 +597,23 @@ fun NCPNavHost(
                                         when (autofillData) {
                                             is AutofillData.IsSave -> {
                                                 if (selectedPassword == null) {
-                                                    label = autofillData.saveData.label
-                                                    username = autofillData.saveData.username
-                                                    password = autofillData.saveData.password
-                                                    url = autofillData.saveData.url
+                                                    label.setTextAndPlaceCursorAtEnd(autofillData.saveData.label)
+                                                    username.setTextAndPlaceCursorAtEnd(autofillData.saveData.username)
+                                                    password.setTextAndPlaceCursorAtEnd(autofillData.saveData.password)
+                                                    url.setTextAndPlaceCursorAtEnd(autofillData.saveData.url)
                                                 } else {
                                                     // prioritize existing label and url fields
-                                                    label = label.ifBlank { autofillData.saveData.label }
-                                                    url = url.ifBlank { autofillData.saveData.url }
+                                                    label.setTextAndPlaceCursorAtEnd(label.text.toString().ifBlank { autofillData.saveData.label })
+                                                    url.setTextAndPlaceCursorAtEnd(url.text.toString().ifBlank { autofillData.saveData.url })
                                                     // prioritize new username and password fields
-                                                    username = autofillData.saveData.username.ifBlank { username }
-                                                    password = autofillData.saveData.password.ifBlank { password }
+                                                    username.setTextAndPlaceCursorAtEnd(autofillData.saveData.username.ifBlank { username.text.toString() })
+                                                    password.setTextAndPlaceCursorAtEnd(autofillData.saveData.password.ifBlank { password.text.toString() })
                                                 }
                                             }
                                             is AutofillData.ChoosePwd -> {
                                                 if (selectedPassword == null) {
-                                                    label = autofillData.searchHint
-                                                    url = autofillData.searchHint
+                                                    label.setTextAndPlaceCursorAtEnd(autofillData.searchHint)
+                                                    url.setTextAndPlaceCursorAtEnd(autofillData.searchHint)
                                                 }
                                             }
                                             else -> {}
@@ -624,21 +626,22 @@ fun NCPNavHost(
                                     folders = foldersDecryptionState.decryptedList ?: listOf(),
                                     onSavePassword = {
                                         val customFields =
-                                            Json.encodeToString(editablePasswordState.customFields.toList())
+                                            Json.encodeToString(editablePasswordState.customFields
+                                                .map { CustomField(it.second, it.first, it.third.text.toString()) }.toList())
 
                                         if (selectedPassword == null) { // New password
                                             val newPassword = NewPassword(
-                                                password = editablePasswordState.password,
-                                                label = editablePasswordState.label,
-                                                username = editablePasswordState.username,
-                                                url = editablePasswordState.url,
-                                                notes = editablePasswordState.notes,
+                                                password = editablePasswordState.password.text.toString(),
+                                                label = editablePasswordState.label.text.toString(),
+                                                username = editablePasswordState.username.text.toString(),
+                                                url = editablePasswordState.url.text.toString(),
+                                                notes = editablePasswordState.notes.text.toString(),
                                                 customFields = customFields,
-                                                hash = editablePasswordState.password.sha1Hash()
+                                                hash = editablePasswordState.password.text.toString().sha1Hash()
                                                     .take(serverSettings.passwordSecurityHash),
                                                 cseType = "none",
                                                 cseKey = "",
-                                                folder = editablePasswordState.folder,
+                                                folder = editablePasswordState.folder.text.toString(),
                                                 edited = 0,
                                                 hidden = false,
                                                 favorite = editablePasswordState.favorite
@@ -649,9 +652,9 @@ fun NCPNavHost(
                                                 {
                                                     if (editablePasswordState.replyAutofill && replyAutofill != null) {
                                                         replyAutofill(
-                                                            editablePasswordState.label,
-                                                            editablePasswordState.username,
-                                                            editablePasswordState.password
+                                                            editablePasswordState.label.text.toString(),
+                                                            editablePasswordState.username.text.toString(),
+                                                            editablePasswordState.password.text.toString()
                                                         )
                                                     } else {
                                                         navController.navigateUp()
@@ -669,18 +672,18 @@ fun NCPNavHost(
                                             val updatedPassword = UpdatedPassword(
                                                 id = selectedPassword.id,
                                                 revision = selectedPassword.revision,
-                                                password = editablePasswordState.password,
-                                                label = editablePasswordState.label,
-                                                username = editablePasswordState.username,
-                                                url = editablePasswordState.url,
-                                                notes = editablePasswordState.notes,
+                                                password = editablePasswordState.password.text.toString(),
+                                                label = editablePasswordState.label.text.toString(),
+                                                username = editablePasswordState.username.text.toString(),
+                                                url = editablePasswordState.url.text.toString(),
+                                                notes = editablePasswordState.notes.text.toString(),
                                                 customFields = customFields,
-                                                hash = editablePasswordState.password.sha1Hash()
+                                                hash = editablePasswordState.password.text.toString().sha1Hash()
                                                     .take(serverSettings.passwordSecurityHash),
                                                 cseType = "none",
                                                 cseKey = "",
-                                                folder = editablePasswordState.folder,
-                                                edited = if (editablePasswordState.password == selectedPassword.password) selectedPassword.edited else 0,
+                                                folder = editablePasswordState.folder.text.toString(),
+                                                edited = if (editablePasswordState.password.text.toString() == selectedPassword.password) selectedPassword.edited else 0,
                                                 hidden = selectedPassword.hidden,
                                                 favorite = editablePasswordState.favorite
                                             )
@@ -691,9 +694,9 @@ fun NCPNavHost(
                                                 {
                                                     if (editablePasswordState.replyAutofill && replyAutofill != null) {
                                                         replyAutofill(
-                                                            editablePasswordState.label,
-                                                            editablePasswordState.username,
-                                                            editablePasswordState.password
+                                                            editablePasswordState.label.text.toString(),
+                                                            editablePasswordState.username.text.toString(),
+                                                            editablePasswordState.password.text.toString()
                                                         )
                                                     } else {
                                                         navController.navigateUp()

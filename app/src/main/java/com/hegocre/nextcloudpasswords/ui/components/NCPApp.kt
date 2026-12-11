@@ -26,6 +26,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
@@ -447,20 +449,17 @@ fun NextcloudPasswordsApp(
                     }
 
                     if (needsMasterPassword) {
-                        val (masterPassword, setMasterPassword) = rememberSaveable {
-                            mutableStateOf("")
-                        }
+                        val masterPasswordTextState = rememberTextFieldState()
                         val (savePassword, setSavePassword) = rememberSaveable {
                             mutableStateOf(false)
                         }
                         MasterPasswordDialog(
-                            masterPassword = masterPassword,
-                            setMasterPassword = setMasterPassword,
+                            masterPasswordTextState = masterPasswordTextState,
                             savePassword = savePassword,
                             setSavePassword = setSavePassword,
                             onOkClick = {
-                                passwordsViewModel.setMasterPassword(masterPassword, savePassword)
-                                setMasterPassword("")
+                                passwordsViewModel.setMasterPassword(masterPasswordTextState.text.toString(), savePassword)
+                                masterPasswordTextState.setTextAndPlaceCursorAtEnd("")
                             },
                             errorText = if (masterPasswordInvalid) stringResource(R.string.error_invalid_password) else "",
                             onDismissRequest = { }

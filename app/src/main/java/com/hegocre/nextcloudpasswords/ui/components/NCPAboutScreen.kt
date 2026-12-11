@@ -27,7 +27,6 @@ import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.Web
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -66,7 +65,6 @@ data class LicenseNotice(
     val licenseUrl: String
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NCPAboutScreen(
     onBackPressed: () -> Unit,
@@ -336,7 +334,7 @@ fun LicensesDialog(
                 LazyColumn(modifier = Modifier.weight(1f, fill = false)) {
                     items(items = licenses, key = { it.name }) { license ->
                         ListItem(
-                            headlineContent = {
+                            content = {
                                 Text(text = license.name)
                             },
                             overlineContent = if (license.copyright.isNotBlank()) {
