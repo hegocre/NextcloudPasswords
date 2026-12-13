@@ -225,6 +225,10 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         visiblePassword.value = Pair(password, folderPath)
     }
 
+    fun clearVisiblePassword() {
+        visiblePassword.value = null
+    }
+
     fun setVisibleFolder(folder: Folder?) {
         visibleFolder.value = folder
     }
