@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -18,9 +17,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
@@ -51,7 +48,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -221,15 +217,7 @@ fun NextcloudPasswordsApp(
                                         )
                                         NCPScreen.OTP -> searchPlaceholder(passwordsViewModel.totalOTPPasswordCount.value)
                                     },
-                                    userAvatar = { size ->
-                                        Image(
-                                            painter = passwordsViewModel.getPainterForAvatar(),
-                                            contentDescription = "",
-                                            modifier = Modifier
-                                                .clip(CircleShape)
-                                                .size(size)
-                                        )
-                                    },
+                                    getAvatarServiceRequest = passwordsViewModel::getAvatarServiceRequest,
                                     searchQuery = searchQuery,
                                     setSearchQuery = setSearchQuery,
                                     autofillData = autofillData,

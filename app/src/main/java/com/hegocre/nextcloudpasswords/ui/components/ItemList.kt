@@ -15,10 +15,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.twotone.Security
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -56,7 +57,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hegocre.nextcloudpasswords.R
+import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.data.folder.Folder
 import com.hegocre.nextcloudpasswords.data.password.CustomField
 import com.hegocre.nextcloudpasswords.data.password.Password
@@ -106,7 +107,7 @@ fun MixedLazyColumn(
     onPasswordLongClick: ((Password) -> Unit)? = null,
     onFolderClick: ((Folder) -> Unit)? = null,
     onFolderLongClick: ((Folder) -> Unit)? = null,
-    getPainterForUrl: (@Composable (String) -> Painter)? = null,
+    getFaviconServiceRequest: ((String) -> Pair<String, Server>)? = null,
     folderPasswordCounts: Map<String, Int>? = null
 ) {
     val context = LocalContext.current
@@ -150,7 +151,7 @@ fun MixedLazyColumn(
                     shouldShowIcon = shouldShowIcon,
                     onPasswordClick = onPasswordClick,
                     onPasswordLongClick = onPasswordLongClick,
-                    getPainterForUrl = getPainterForUrl,
+                    getFaviconServiceRequest = getFaviconServiceRequest,
                     modifier = Modifier.clip(segmentedRowShape(folderCount + index, rowCount))
                 )
             }
@@ -164,7 +165,7 @@ fun OTPLazyColumn(
     updatePassword: (updatedPassword: UpdatedPassword, shouldEncrypt: Boolean, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
     passwords: List<Password>? = null,
     onPasswordLongClick: ((Password) -> Unit)? = null,
-    getPainterForUrl: (@Composable (String) -> Painter)? = null,
+    getFaviconServiceRequest: ((String) -> Pair<String, Server>)? = null,
 ) {
     val context = LocalContext.current
     val shouldShowIcon by PreferencesManager.getInstance(context).getShowIcons()
@@ -193,7 +194,7 @@ fun OTPLazyColumn(
                     password = password,
                     shouldShowIcon = shouldShowIcon,
                     onPasswordLongClick = onPasswordLongClick,
-                    getPainterForUrl = getPainterForUrl,
+                    getFaviconServiceRequest = getFaviconServiceRequest,
                     updatePassword = updatePassword,
                     modifier = Modifier.clip(segmentedRowShape(index, it.size))
                 )
@@ -222,7 +223,7 @@ fun PasswordRow(
     shouldShowIcon: Boolean = false,
     onPasswordClick: ((Password) -> Unit)? = null,
     onPasswordLongClick: ((Password) -> Unit)? = null,
-    getPainterForUrl: (@Composable (String) -> Painter)? = null
+    getFaviconServiceRequest: ((String) -> Pair<String, Server>)? = null,
 ) {
     ListItem(
         modifier = modifier
@@ -265,14 +266,17 @@ fun PasswordRow(
         } else null,
         leadingContent = if (shouldShowIcon) {
             {
-                getPainterForUrl?.let {
-                    Image(
-                        painter = getPainterForUrl(password.url.ifBlank { password.label }),
+                getFaviconServiceRequest?.let { faviconServiceRequest ->
+                    val (url, server) = remember (password.url) { faviconServiceRequest(password.url.ifBlank { password.label }) }
+                    RemoteIcon(
+                        url = url,
+                        server = server,
+                        placeholder = Icons.Outlined.Lock,
+                        contentDescription = stringResource(R.string.content_description_site_favicon),
                         modifier = Modifier
                             .size(45.dp)
                             .padding(all = 8.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                        contentDescription = stringResource(R.string.content_description_site_favicon)
+                            .clip(RoundedCornerShape(4.dp))
                     )
                 }
             }
@@ -288,7 +292,7 @@ fun PasswordOTPRow(
     updatePassword: (updatedPassword: UpdatedPassword, shouldEncrypt: Boolean, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
     shouldShowIcon: Boolean = false,
     onPasswordLongClick: ((Password) -> Unit)? = null,
-    getPainterForUrl: (@Composable (String) -> Painter)? = null
+    getFaviconServiceRequest: ((String) -> Pair<String, Server>)? = null,
 ) {
     val context = LocalContext.current
 
@@ -353,14 +357,17 @@ fun PasswordOTPRow(
                     },
                     leadingContent = if (shouldShowIcon) {
                         {
-                            getPainterForUrl?.let {
-                                Image(
-                                    painter = getPainterForUrl(password.url.ifBlank { password.label }),
+                            getFaviconServiceRequest?.let { faviconServiceRequest ->
+                                val (url, server) = remember (password.url) { faviconServiceRequest(password.url.ifBlank { password.label }) }
+                                RemoteIcon(
+                                    url = url,
+                                    server = server,
+                                    placeholder = Icons.Outlined.Lock,
+                                    contentDescription = stringResource(R.string.content_description_site_favicon),
                                     modifier = Modifier
                                         .size(45.dp)
                                         .padding(all = 8.dp)
-                                        .clip(RoundedCornerShape(4.dp)),
-                                    contentDescription = stringResource(R.string.content_description_site_favicon)
+                                        .clip(RoundedCornerShape(4.dp))
                                 )
                             }
                         }

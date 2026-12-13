@@ -7,6 +7,9 @@ import android.os.Build
 import android.util.Log
 import android.security.KeyChain
 import androidx.core.content.ContextCompat
+import coil3.ImageLoader
+import coil3.fetch.Fetcher
+import coil3.request.Options
 import java.security.KeyStore
 import java.security.cert.X509Certificate
 import javax.net.ssl.KeyManagerFactory
@@ -28,10 +31,15 @@ import java.net.URL
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import okhttp3.Dispatcher
 import okhttp3.Dns
 import okhttp3.Interceptor
 import java.net.InetAddress
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Class to manage the [OkHttpRequest] requests, and make them using always the same client, as suggested
@@ -59,11 +67,81 @@ class OkHttpRequest private constructor() {
         }
     }
 
+    private class HostRateLimiter {
+        private val lock = Any()
+        private var cooldownUntilNanos = 0L
+
+        fun awaitPermission(isCanceled: () -> Boolean) {
+            while (true) {
+                if (isCanceled()) throw IOException("Canceled")
+
+                val waitNanos = synchronized(lock) {
+                    val now = System.nanoTime()
+                    if (now >= cooldownUntilNanos) 0L else cooldownUntilNanos - now
+                }
+
+                if (waitNanos == 0L) return
+
+                // Sleep in 50ms chunks so canceled requests abort quickly
+                val chunkNanos = TimeUnit.MILLISECONDS.toNanos(50)
+                val actualSleepNanos = minOf(waitNanos, chunkNanos)
+                TimeUnit.NANOSECONDS.sleep(actualSleepNanos)
+            }
+        }
+
+        fun recordRateLimit(retryAfterHeader: String?, attempt: Int) {
+            val seconds = retryAfterHeader?.trim()?.toLongOrNull()
+            val delayMs = if (seconds != null) {
+                TimeUnit.SECONDS.toMillis(seconds.coerceIn(1L, 30L))
+            } else {
+                500L shl attempt
+            }
+            val target = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(delayMs)
+            synchronized(lock) {
+                if (target > cooldownUntilNanos) cooldownUntilNanos = target
+            }
+        }
+    }
+
+    private class RateLimitInterceptor(
+        private val limiter: HostRateLimiter,
+        private val maxRetries: Int = 2,
+    ) : Interceptor {
+        override fun intercept(chain: Interceptor.Chain): Response {
+            var attempt = 0
+            while (true) {
+                limiter.awaitPermission(
+                    isCanceled = { chain.call().isCanceled() },
+                )
+                val response = chain.proceed(chain.request())
+                if (response.code != 429 || attempt >= maxRetries) {
+                    return response
+                }
+                val retryAfter = response.header("Retry-After")
+                response.close()
+                limiter.recordRateLimit(retryAfter, attempt)
+                attempt++
+            }
+        }
+    }
+
+    private val sharedLimiter = HostRateLimiter()
+
+    val iconDispatcher = Dispatcher().apply {
+        maxRequests = 8
+        maxRequestsPerHost = 2
+    }
+
     private var secureClient = OkHttpClient.Builder()
+        .addInterceptor(RateLimitInterceptor(sharedLimiter))
         .readTimeout(30, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
         .build()
     private var insecureClient: OkHttpClient
+    private var secureIconClient = secureClient.newBuilder()
+        .dispatcher(iconDispatcher)
+        .build()
+    private var insecureIconClient: OkHttpClient
 
     val client: OkHttpClient
         get() {
@@ -78,6 +156,20 @@ class OkHttpRequest private constructor() {
              }
              return secureClient
         }
+
+    val iconClient: OkHttpClient
+    get() {
+        if (allowInsecureRequests) return insecureIconClient
+
+        if (initializing) {
+            initLock.withLock {
+                while (initializing) {
+                    try { initCondition.await() } catch (_: InterruptedException) {}
+                }
+            }
+        }
+        return secureIconClient
+    }
 
     init {
         val insecureTrustManager = @SuppressLint("CustomX509TrustManager")
@@ -94,9 +186,13 @@ class OkHttpRequest private constructor() {
         }
         val sslContext = SSLContext.getInstance("SSL")
         sslContext.init(null, arrayOf(insecureTrustManager), java.security.SecureRandom())
-        insecureClient = OkHttpClient.Builder()
-            .readTimeout(15, TimeUnit.SECONDS)
-            .writeTimeout(20, TimeUnit.SECONDS)
+
+        insecureClient = secureClient.newBuilder()
+            .sslSocketFactory(sslContext.socketFactory, insecureTrustManager)
+            .hostnameVerifier { _, _ -> true }
+            .build()
+
+        insecureIconClient = secureIconClient.newBuilder()
             .sslSocketFactory(sslContext.socketFactory, insecureTrustManager)
             .hostnameVerifier { _, _ -> true }
             .build()
@@ -309,6 +405,47 @@ class OkHttpRequest private constructor() {
         val request = requestBuilder.build()
 
         return client.newCall(request).execute()
+    }
+
+    class CoilRateLimitFetcherFactory<T : Any>(
+        private val delegate: Fetcher.Factory<T>,
+        private val minIntervalMs: Long = 250L,
+        private val debounceMs: Long = 150L
+    ) : Fetcher.Factory<T> {
+        private val mutex = Mutex()
+        private var lastFetchNanos = 0L
+
+        override fun create(data: T, options: Options, imageLoader: ImageLoader): Fetcher? {
+            val delegateFetcher = delegate.create(data, options, imageLoader) ?: return null
+            return Fetcher {
+                val diskCache = imageLoader.diskCache
+                val diskCacheKey = options.diskCacheKey ?: data.toString()
+                val isDiskCached = options.diskCachePolicy.readEnabled &&
+                        diskCache != null &&
+                        diskCache.openSnapshot(diskCacheKey)?.use { true } == true
+
+                if (!isDiskCached) {
+                    if (debounceMs > 0) {
+                        delay(debounceMs.milliseconds)
+                    }
+
+                    mutex.withLock {
+                        val now = System.nanoTime()
+                        val minIntervalNanos = TimeUnit.MILLISECONDS.toNanos(minIntervalMs)
+                        val elapsedNanos = now - lastFetchNanos
+
+                        if (elapsedNanos < minIntervalNanos) {
+                            val delayMs = TimeUnit.NANOSECONDS.toMillis(minIntervalNanos - elapsedNanos)
+                            if (delayMs > 0) {
+                                delay(delayMs.milliseconds)
+                            }
+                        }
+                        lastFetchNanos = System.nanoTime()
+                    }
+                }
+                delegateFetcher.fetch()
+            }
+        }
     }
 
     companion object {

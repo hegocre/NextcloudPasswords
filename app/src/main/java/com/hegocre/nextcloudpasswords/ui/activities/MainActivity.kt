@@ -99,10 +99,9 @@ class MainActivity : FragmentActivity() {
             ImageLoader.Builder(this)
                 .components {
                     add(
-                        OkHttpNetworkFetcherFactory(
-                            callFactory = {
-                                OkHttpRequest.getInstance().client
-                            }
+                        OkHttpRequest.CoilRateLimitFetcherFactory(
+                            delegate = OkHttpNetworkFetcherFactory(callFactory = { OkHttpRequest.getInstance().iconClient }),
+                            minIntervalMs = 250L
                         )
                     )
                 }

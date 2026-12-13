@@ -321,7 +321,7 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()) && it.editable)
                                                     navController.navigate("${NCPScreen.PasswordEdit.name}/${it.id}")
                                             },
-                                            getPainterForUrl = { passwordsViewModel.getPainterForUrl(url = it) }
+                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
                                         )
                                     }
                                 }
@@ -358,7 +358,7 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()) && it.editable)
                                                     navController.navigate("${NCPScreen.PasswordEdit.name}/${it.id}")
                                             },
-                                            getPainterForUrl = { passwordsViewModel.getPainterForUrl(url = it) }
+                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
                                         )
                                     }
                                 }
@@ -423,7 +423,7 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()))
                                                     navController.navigate("${NCPScreen.FolderEdit.name}/${it.id}")
                                             },
-                                            getPainterForUrl = { passwordsViewModel.getPainterForUrl(url = it) }
+                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
                                         )
                                     }
                                 }
@@ -464,7 +464,7 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()) && it.editable)
                                                     navController.navigate("${NCPScreen.PasswordEdit.name}/${it.id}")
                                             },
-                                            getPainterForUrl = { passwordsViewModel.getPainterForUrl(url = it) },
+                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
                                             updatePassword = updatePassword
                                         )
                                     }
@@ -545,7 +545,7 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()))
                                                     navController.navigate("${NCPScreen.FolderEdit.name}/${it.id}")
                                             },
-                                            getPainterForUrl = { passwordsViewModel.getPainterForUrl(url = it) }
+                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
                                         )
                                     }
                                 }
@@ -916,7 +916,7 @@ fun NCPNavHost(
                                         MixedLazyColumn(
                                             passwords = trashedPasswordList,
                                             onPasswordClick = onPasswordClick,
-                                            getPainterForUrl = { passwordsViewModel.getPainterForUrl(url = it) }
+                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
                                         )
                                     }
                                 }
