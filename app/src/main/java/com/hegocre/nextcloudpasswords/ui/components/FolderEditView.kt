@@ -185,7 +185,10 @@ fun EditableFolderView(
                         Text(text = stringResource(id = R.string.error_field_cannot_be_empty))
                     }
                 } else null,
-                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent
+                ),
                 shape = OutlinedTextFieldDefaults.roundedShape,
                 labelPosition = TextFieldLabelPosition.Inside()
             )

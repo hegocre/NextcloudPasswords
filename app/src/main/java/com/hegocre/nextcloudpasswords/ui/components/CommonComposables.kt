@@ -125,7 +125,10 @@ fun OutlinedSecureTextFieldWithCaption(
             isError = isError,
             textObfuscationMode = textObfuscationMode,
             trailingIcon = trailingIcon,
-            colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+            colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent
+            ),
             shape = OutlinedTextFieldDefaults.roundedShape,
             labelPosition = TextFieldLabelPosition.Inside()
         )
@@ -174,7 +177,11 @@ fun OutlinedClickableTextField(
                 lineLimits = TextFieldLineLimits.SingleLine,
                 readOnly = true,
                 textStyle = textStyle,
-                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent,
+                    cursorColor = Color.Transparent
+                ),
                 shape = OutlinedTextFieldDefaults.roundedShape,
                 labelPosition = TextFieldLabelPosition.Inside()
             )
