@@ -199,7 +199,8 @@ fun EditablePasswordView(
         mutableStateOf(false)
     }
 
-    BackHandler(enabled = editablePasswordState.hasChanges() && !confirmedDiscard) {
+    val hasChanges by remember { derivedStateOf { editablePasswordState.hasChanges() } }
+    BackHandler(enabled = hasChanges && !confirmedDiscard) {
         showDiscardDialog = true
     }
 

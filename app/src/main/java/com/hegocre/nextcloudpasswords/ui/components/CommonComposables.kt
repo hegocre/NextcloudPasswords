@@ -53,7 +53,7 @@ fun OutlinedTextFieldWithCaption(
     trailingIcon: @Composable (() -> Unit)? = null,
     onDone: () -> Unit = {}
 ) {
-    val isError by remember { derivedStateOf { errorText.isNotBlank() } }
+    val isError = errorText.isNotBlank()
 
     val keyboardController = LocalSoftwareKeyboardController.current
 
@@ -111,7 +111,7 @@ fun OutlinedSecureTextFieldWithCaption(
     keyboardType: KeyboardType = KeyboardType.Text,
     trailingIcon: @Composable (() -> Unit)? = null,
 ) {
-    val isError by remember { derivedStateOf { errorText.isNotBlank() } }
+    val isError = errorText.isNotBlank()
 
     Column(modifier = modifier) {
         OutlinedSecureTextField(
