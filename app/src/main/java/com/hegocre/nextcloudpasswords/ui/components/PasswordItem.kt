@@ -3,6 +3,10 @@ package com.hegocre.nextcloudpasswords.ui.components
 import android.content.ActivityNotFoundException
 import android.webkit.URLUtil
 import android.widget.Toast
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,6 +80,7 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import org.commonmark.node.Document
 import org.commonmark.parser.Parser
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun PasswordItem(
@@ -332,7 +337,7 @@ fun PasswordItemContent(
                             mutableStateOf(runCatching { otpNotNull.getCurrent() }.getOrElse { Pair(null, null) })
                         }
                         currentOtp.first?.let { code ->
-                            var progress by remember { mutableStateOf<Float?>(null) }
+                            val progress = remember { Animatable(0f) }
                             var waitingForNewRevision by remember(password.id) { mutableStateOf(false) }
                             var initialRevision by remember(password.id) { mutableStateOf(password.revision) }
 
@@ -413,10 +418,27 @@ fun PasswordItemContent(
                             currentOtp.second?.let { endTimeInMillis ->
                                 if (otpNotNull.type == OTP.Companion.Type.TOTP) {
                                     LaunchedEffect(endTimeInMillis) {
-                                        while (System.currentTimeMillis() < endTimeInMillis) {
-                                            val remaining = endTimeInMillis - System.currentTimeMillis()
-                                            progress = (remaining.toFloat() / (otpNotNull.period.toFloat() * 1000f))
-                                            delay(timeMillis = 50L)
+                                        val totalMillis = otpNotNull.period * 1000f
+                                        val remaining = endTimeInMillis - System.currentTimeMillis()
+
+                                        if (remaining > 0L && totalMillis > 0f) {
+                                            progress.snapTo((remaining / totalMillis).coerceIn(0f, 1f))
+                                            progress.animateTo(
+                                                targetValue = 0f,
+                                                animationSpec = tween(
+                                                    durationMillis = remaining.toInt(),
+                                                    easing = LinearEasing
+                                                )
+                                            )
+                                        } else {
+                                            progress.snapTo(0f)
+                                        }
+                                    }
+
+                                    LaunchedEffect(endTimeInMillis) {
+                                        val remaining = endTimeInMillis - System.currentTimeMillis()
+                                        if (remaining > 0L) {
+                                            delay(remaining.milliseconds)
                                         }
                                         currentOtp = otpNotNull.getCurrent()
                                     }
@@ -698,7 +720,7 @@ fun PasswordTextField(
 fun PasswordOtpField(
     otp: String,
     label: String,
-    progress: Float?,
+    progress: Animatable<Float, AnimationVector1D>?,
     onGenerateNext: (() -> Unit)?,
     modifier: Modifier = Modifier,
     isSyncing: Boolean = false,
@@ -755,7 +777,7 @@ fun PasswordOtpField(
 
                 progress?.let {
                     CircularProgressIndicator(
-                        progress = { it },
+                        progress = { it.value },
                         modifier = Modifier
                             .scale(scaleX = -1f, scaleY = 1f)
                             .align(CenterVertically)

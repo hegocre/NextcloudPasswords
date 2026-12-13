@@ -1,6 +1,8 @@
 package com.hegocre.nextcloudpasswords.ui.components
 
 import android.widget.Toast
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -79,6 +81,7 @@ import com.hegocre.nextcloudpasswords.utils.formatOtp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
+import kotlin.time.Duration.Companion.milliseconds
 
 data class ListDecryptionState<T>(
     val decryptedList: List<T>? = null,
@@ -338,7 +341,7 @@ fun PasswordOTPRow(
                 mutableStateOf(runCatching { otpNotNull.getCurrent() }.getOrElse { Pair(null, null) })
             }
             currentOtp.first?.let { code ->
-                var progress by remember { mutableStateOf<Float?>(null) }
+                val progress = remember { Animatable(0f) }
                 var waitingForNewRevision by remember(password.id) { mutableStateOf(false) }
                 var initialRevision by remember(password.id) { mutableStateOf(password.revision) }
 
@@ -457,9 +460,9 @@ fun PasswordOTPRow(
                                 }
                             }
 
-                            progress?.let {
+                            if (currentOtp.second != null && otpNotNull.type == OTP.Companion.Type.TOTP) {
                                 CircularProgressIndicator(
-                                    progress = { it },
+                                    progress = { progress.value },
                                     modifier = Modifier
                                         .scale(scaleX = -1f, scaleY = 1f)
                                         .align(CenterVertically)
@@ -490,10 +493,27 @@ fun PasswordOTPRow(
                 currentOtp.second?.let { endTimeInMillis ->
                     if (otpNotNull.type == OTP.Companion.Type.TOTP) {
                         LaunchedEffect(endTimeInMillis) {
-                            while (System.currentTimeMillis() < endTimeInMillis) {
-                                val remaining = endTimeInMillis - System.currentTimeMillis()
-                                progress = (remaining.toFloat() / (otpNotNull.period.toFloat() * 1000f))
-                                delay(timeMillis = 50L)
+                            val totalMillis = otpNotNull.period * 1000f
+                            val remaining = endTimeInMillis - System.currentTimeMillis()
+
+                            if (remaining > 0L && totalMillis > 0f) {
+                                progress.snapTo((remaining / totalMillis).coerceIn(0f, 1f))
+                                progress.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = tween(
+                                        durationMillis = remaining.toInt(),
+                                        easing = LinearEasing
+                                    )
+                                )
+                            } else {
+                                progress.snapTo(0f)
+                            }
+                        }
+
+                        LaunchedEffect(endTimeInMillis) {
+                            val remaining = endTimeInMillis - System.currentTimeMillis()
+                            if (remaining > 0L) {
+                                delay(remaining.milliseconds)
                             }
                             currentOtp = otpNotNull.getCurrent()
                         }
