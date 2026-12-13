@@ -179,4 +179,6 @@
     <string name="restore_password">Restore password</string>
     <string name="permanently_delete_password">Permanently delete password</string>
     <string name="action_restore">Restore</string>
+    <string name="error_could_not_delete_password">Could not delete password</string>
+    <string name="error_could_not_restore_password">Could not restore password</string>
 </resources>

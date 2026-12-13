@@ -2,16 +2,11 @@ package com.hegocre.nextcloudpasswords.ui.components
 
 import android.Manifest
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
@@ -23,8 +18,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -35,7 +30,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SheetValue
@@ -44,14 +38,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -70,7 +62,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.FoldersApi
-import com.hegocre.nextcloudpasswords.data.password.DeletedPassword
 import com.hegocre.nextcloudpasswords.data.serversettings.ServerSettings
 import com.hegocre.nextcloudpasswords.ui.NCPScreen
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
@@ -102,9 +93,8 @@ fun NextcloudPasswordsApp(
 
     val keychain by passwordsViewModel.csEv1Keychain.observeAsState()
     val serverSettings by passwordsViewModel.serverSettings.observeAsState(initial = ServerSettings())
-    val passwords by passwordsViewModel.passwords.observeAsState(initial = listOf())
 
-    var showPasswordDetails by rememberSaveable { mutableStateOf(false) }
+    val showPasswordDetails = rememberSaveable { mutableStateOf(false) }
     val modalSheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
@@ -171,12 +161,12 @@ fun NextcloudPasswordsApp(
             ) {
                 AddElementButton(
                     onPasswordAdd = {
-                        showPasswordDetails = false
+                        showPasswordDetails.value = false
                         navController.navigate("${NCPScreen.PasswordEdit.name}/none")
                     },
                     onFolderAdd = if (autofillData is AutofillData.IsSave) null else {
                         {
-                            showPasswordDetails = false
+                            showPasswordDetails.value = false
                             navController.navigate("${NCPScreen.FolderEdit.name}/none")
                         }
                     },
@@ -187,88 +177,6 @@ fun NextcloudPasswordsApp(
                 )
             }
         }
-
-        val detailsPlacement = passwordDetailsPlacement(
-            windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass,
-            currentScreen = currentScreen,
-            detailsOpen = showPasswordDetails,
-            hasVisiblePassword = passwordsViewModel.visiblePassword.value != null,
-        )
-
-        val passwordDetails: @Composable (onDismiss: () -> Unit, modifier: Modifier) -> Unit =
-            { onDismiss, modifier ->
-                val currentPasswordInfo = passwordsViewModel.visiblePassword.value?.let { visible ->
-                    val updatedPassword = passwords.find { it.id == visible.first.id }
-                    if (updatedPassword != null) {
-                        Pair(
-                            // Update the revision, so that multiple HOTP counter updates work
-                            visible.first.copy(
-                                revision = updatedPassword.revision,
-                                updated = updatedPassword.updated,
-                            ),
-                            visible.second
-                        )
-                    } else visible
-                }
-                // The details remember state per password, so a pane reused for another one must start fresh
-                key(currentPasswordInfo?.first?.id) {
-                    PasswordItem(
-                        passwordInfo = currentPasswordInfo,
-                        onEditPassword = if (sessionOpen) {
-                            {
-                                onDismiss()
-                                navController.navigate("${NCPScreen.PasswordEdit.name}/${passwordsViewModel.visiblePassword.value?.first?.id ?: "none"}")
-                            }
-                        } else null,
-                        onDeletePassword = if (sessionOpen) {
-                            passwordsViewModel.visiblePassword.value?.first?.let {
-                                {
-                                    onDismiss()
-                                    coroutineScope.launch {
-                                        if (!passwordsViewModel.deletePassword(
-                                                DeletedPassword(it.id, it.revision)
-                                            ).await()) {
-                                            showPasswordDetails = true
-                                        }
-                                    }
-                                }
-                            }
-                        } else null,
-                        onRestorePassword = if (sessionOpen) {
-                            passwordsViewModel.visiblePassword.value?.first?.let {
-                                {
-                                    onDismiss()
-                                    coroutineScope.launch {
-                                        if (!passwordsViewModel.restorePassword(
-                                                DeletedPassword(it.id, it.revision)
-                                            ).await()) {
-                                            showPasswordDetails = true
-                                        }
-                                    }
-                                }
-                            }
-                        } else null,
-                        updatePassword = { updatedPassword, shouldEncrypt, onSuccess, onFailure ->
-                            coroutineScope.launch {
-                                val updatedPwd = updatedPassword.let {
-                                    val currentKeychain = keychain
-                                    if (shouldEncrypt && currentKeychain != null) {
-                                        it.encrypt(currentKeychain.current, currentKeychain)
-                                    } else it
-                                }
-
-                                if (passwordsViewModel.updatePassword(updatedPwd).await()) {
-                                    onSuccess()
-                                } else {
-                                    onFailure()
-                                }
-                            }
-
-                        },
-                        modifier = modifier
-                    )
-                }
-            }
 
         NCPNavigationSuite(
             allScreens = NCPScreen.entries.filter {
@@ -386,7 +294,7 @@ fun NextcloudPasswordsApp(
                         openPasswordDetails = { password, folderPath ->
                             passwordsViewModel.setVisiblePassword(password, folderPath)
                             keyboardController?.hide()
-                            showPasswordDetails = true
+                            showPasswordDetails.value = true
                         },
                         replyAutofill = replyAutofill,
                         createPassword = { newPassword, onSuccess, onFailure ->
@@ -436,10 +344,6 @@ fun NextcloudPasswordsApp(
                             setSearchQuery("")
                         },
                     )
-
-                    BackHandler(enabled = detailsPlacement == PasswordDetailsPlacement.SidePane) {
-                        showPasswordDetails = false
-                    }
 
                     if (showLogOutDialog) {
                         LogOutDialog(
@@ -496,38 +400,21 @@ fun NextcloudPasswordsApp(
                             text = { Text(text = stringResource(id = R.string.dialog_local_network_permission_message)) }
                         )
                     }
-
-                    if (detailsPlacement == PasswordDetailsPlacement.BottomSheet) {
-                        ModalBottomSheet(
-                            onDismissRequest = { showPasswordDetails = false },
-                            contentWindowInsets = { WindowInsets.navigationBars },
-                            sheetState = modalSheetState
-                        ) {
-                            passwordDetails(
-                                {
-                                    coroutineScope.launch {
-                                        modalSheetState.hide()
-                                    }.invokeOnCompletion {
-                                        if (!modalSheetState.isVisible) {
-                                            showPasswordDetails = false
-                                        }
-                                    }
-                                },
-                                Modifier.padding(bottom = 16.dp)
-                            )
-                        }
-                    }
                 }
 
-                AnimatedVisibility(
-                    visible = detailsPlacement == PasswordDetailsPlacement.SidePane,
-                    enter = expandHorizontally() + fadeIn(),
-                    exit = shrinkHorizontally() + fadeOut()
-                ) {
-                    PasswordDetailPane(onClose = { showPasswordDetails = false }) { contentModifier ->
-                        passwordDetails({ showPasswordDetails = false }, contentModifier)
-                    }
-                }
+                PasswordDetailsHost(
+                    passwordsViewModel = passwordsViewModel,
+                    keychain = keychain,
+                    sessionOpen = sessionOpen,
+                    navController = navController,
+                    currentScreen = currentScreen,
+                    showPasswordDetails = showPasswordDetails,
+                    onDismiss = {
+                        showPasswordDetails.value = false
+                        passwordsViewModel.clearVisiblePassword()
+                    },
+                    modalSheetState = modalSheetState
+                )
             }
         }
     }
