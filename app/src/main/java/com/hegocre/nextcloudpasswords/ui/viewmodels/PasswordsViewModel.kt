@@ -6,29 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.DrawableCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
-import coil3.compose.rememberAsyncImagePainter
-import coil3.network.NetworkHeaders
-import coil3.network.httpHeaders
-import coil3.request.ImageRequest
-import coil3.request.crossfade
-import coil3.request.error
-import coil3.request.fallback
-import coil3.request.placeholder
-import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.ApiController
+import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.api.encryption.CSEv1Keychain
 import com.hegocre.nextcloudpasswords.api.exceptions.ClientDeauthorizedException
 import com.hegocre.nextcloudpasswords.api.exceptions.PWDv1ChallengeMasterKeyInvalidException
@@ -56,7 +40,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import okhttp3.Credentials
 import java.net.MalformedURLException
 import java.net.URL
 
@@ -352,70 +335,17 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    @Composable
-    fun getPainterForUrl(url: String): Painter {
-        val context = LocalContext.current
+    fun getFaviconServiceRequest(url: String): Pair<String, Server> {
         val domain = try {
             URL(url).host
         } catch (_: MalformedURLException) {
             url
         }
-        val (requestUrl, server) = apiController.getFaviconServiceRequest(domain)
-        return rememberAsyncImagePainter(
-            ImageRequest.Builder(context).apply {
-                data(requestUrl)
-                val headers = NetworkHeaders.Builder()
-                    .set("OCS-APIRequest", "true")
-                    .set("Authorization", Credentials.basic(server.username, server.password))
-                    .build()
-                httpHeaders(headers)
-                crossfade(true)
-
-                val tintColor = MaterialTheme.colorScheme.primary.toArgb()
-                val lockDrawable = remember(context, tintColor) {
-                    ContextCompat.getDrawable(context, R.drawable.ic_lock)?.let { drawable ->
-                        val wrappedDrawable = DrawableCompat.wrap(drawable).mutate()
-                        DrawableCompat.setTint(wrappedDrawable, tintColor)
-                        wrappedDrawable
-                    }
-                }
-
-                placeholder(lockDrawable)
-                fallback(lockDrawable)
-                error(lockDrawable)
-            }.build()
-        )
+        return apiController.getFaviconServiceRequest(domain)
     }
 
-    @Composable
-    fun getPainterForAvatar(): Painter {
-        val context = LocalContext.current
-
-        val (requestUrl, server) = apiController.getAvatarServiceRequest()
-        return rememberAsyncImagePainter(
-            model = ImageRequest.Builder(context).apply {
-                data(requestUrl)
-                val headers = NetworkHeaders.Builder()
-                    .set("OCS-APIRequest", "true")
-                    .set("Authorization", Credentials.basic(server.username, server.password))
-                    .build()
-                httpHeaders(headers)
-                crossfade(true)
-
-                val tintColor = MaterialTheme.colorScheme.primary.toArgb()
-                val accountDrawable = remember(context, tintColor) {
-                    ContextCompat.getDrawable(context, R.drawable.ic_account_circle)?.let { drawable ->
-                        val wrappedDrawable = DrawableCompat.wrap(drawable).mutate()
-                        DrawableCompat.setTint(wrappedDrawable, tintColor)
-                        wrappedDrawable
-                    }
-                }
-
-                placeholder(accountDrawable)
-                fallback(accountDrawable)
-                error(accountDrawable)
-            }.build()
-        )
+    fun getAvatarServiceRequest(): Pair<String, Server> {
+        return apiController.getAvatarServiceRequest()
     }
 
     fun dismissLocalNetworkAccessDialog() {

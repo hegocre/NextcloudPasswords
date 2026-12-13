@@ -2,7 +2,6 @@ package com.hegocre.nextcloudpasswords.ui.components
 
 import android.content.Intent
 import android.content.res.Configuration
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -21,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
@@ -60,6 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.hegocre.nextcloudpasswords.R
+import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.utils.AutofillData
 import kotlin.math.roundToInt
@@ -90,13 +92,7 @@ fun NCPSearchTopBar(
     scrollBehavior: TopAppBarScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
         rememberTopAppBarState()
     ),
-    userAvatar: @Composable (Dp) -> Unit = { size ->
-        Image(
-            imageVector = Icons.Outlined.AccountCircle,
-            contentDescription = username,
-            modifier = Modifier.size(size)
-        )
-    },
+    getAvatarServiceRequest: (() -> Pair<String, Server>),
     searchQuery: String = "",
     setSearchQuery: (String) -> Unit = {},
     autofillData: AutofillData? = null,
@@ -125,7 +121,19 @@ fun NCPSearchTopBar(
                         AccountMenuButton(
                             username = username,
                             serverAddress = serverAddress,
-                            userAvatar = userAvatar,
+                            userAvatar = { size ->
+                                val (url, server) = remember { getAvatarServiceRequest() }
+
+                                RemoteIcon(
+                                    url = url,
+                                    server = server,
+                                    placeholder = Icons.Outlined.AccountCircle,
+                                    contentDescription = "",
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .size(size)
+                                )
+                            },
                             onTrashedPasswordsClick = onTrashedPasswordsClick,
                             onLogoutClick = onLogoutClick
                         )

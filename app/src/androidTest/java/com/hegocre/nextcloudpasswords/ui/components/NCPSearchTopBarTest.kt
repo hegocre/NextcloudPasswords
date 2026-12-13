@@ -22,6 +22,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hegocre.nextcloudpasswords.R
+import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -63,7 +64,6 @@ class NCPSearchTopBarTest {
         assertEquals(context.getString(R.string.action_search), placeholderFor(passwordCount = null))
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Test
     fun searchFieldHidesOnScrollDownAndReturnsOnScrollUp() {
         composeTestRule.setContent {
@@ -73,6 +73,7 @@ class NCPSearchTopBarTest {
                     NCPSearchTopBar(
                         username = "",
                         serverAddress = "",
+                        getAvatarServiceRequest = { return@NCPSearchTopBar Pair("", Server("", "", "")) },
                         searchPlaceholder = SEARCH_PLACEHOLDER,
                         scrollBehavior = scrollBehavior
                     )
