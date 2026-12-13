@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Casino
@@ -37,8 +38,10 @@ import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -53,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.Font
@@ -216,17 +220,20 @@ fun EditablePasswordView(
         )
     }
 
-    val otp by remember {
+    val emptyOtpState = rememberTextFieldState()
+    val otpState by remember {
         derivedStateOf {
-            editablePasswordState.customFields.find { it.second == OTP.CUSTOM_FIELD_LABEL }
-                ?.let {
-                    try {
-                        Json.decodeFromString<OTP>(it.third.text.toString())
-                    } catch (_: Exception) {
-                        null
-                    }
-                }
+            editablePasswordState.customFields.firstOrNull {
+                it.second == OTP.CUSTOM_FIELD_LABEL
+            }?.third ?: emptyOtpState
         }
+    }
+    val currentOtp by remember (otpState, otpState.text.toString()) {
+        mutableStateOf(
+            otpState.text.toString().takeIf { it.isNotBlank() }?.let { otpJSON ->
+                runCatching { Json.decodeFromString<OTP>(otpJSON) }.getOrNull()
+            }
+        )
     }
 
     LazyColumn(modifier = Modifier.readableFormWidth()) {
@@ -282,7 +289,10 @@ fun EditablePasswordView(
                     {
                         Text(text = stringResource(id = R.string.error_field_cannot_be_empty))
                     }
-                } else null
+                } else null,
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                shape = OutlinedTextFieldDefaults.roundedShape,
+                labelPosition = TextFieldLabelPosition.Inside()
             )
         }
 
@@ -294,7 +304,10 @@ fun EditablePasswordView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 16.dp),
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                shape = OutlinedTextFieldDefaults.roundedShape,
+                labelPosition = TextFieldLabelPosition.Inside()
             )
         }
 
@@ -358,7 +371,10 @@ fun EditablePasswordView(
                     {
                         Text(text = stringResource(id = R.string.error_field_cannot_be_empty))
                     }
-                } else null
+                } else null,
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                shape = OutlinedTextFieldDefaults.roundedShape,
+                labelPosition = TextFieldLabelPosition.Inside()
             )
 
             if (showGenerateDialog) {
@@ -391,18 +407,23 @@ fun EditablePasswordView(
             }
         }
 
-        item (key = "password_custom_${OTP.CUSTOM_FIELD_LABEL}") {
+        item (key = "password_otp") {
             OutlinedClickableTextField(
-                value = otp?.secret ?: "",
+                state = otpState,
                 label = stringResource(R.string.otp_title),
                 onClick = {
                     showOtpDialog = true
+                },
+                outputTransformation = {
+                    replace(
+                        0, length,
+                        '\u2022'.toString().repeat(currentOtp?.secret?.length ?: 0)
+                    )
                 },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)
                     .padding(horizontal = 16.dp),
-                textObfuscationMode = TextObfuscationMode.Hidden,
                 textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.dejavu_sans_mono))),
             )
         }
@@ -422,17 +443,24 @@ fun EditablePasswordView(
                     {
                         Text(text = stringResource(id = R.string.error_enter_valid_url))
                     }
-                } else null
+                } else null,
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                shape = OutlinedTextFieldDefaults.roundedShape,
+                labelPosition = TextFieldLabelPosition.Inside()
             )
         }
 
         item(key = "password_folder") {
+            val topLevelFolderLabel = stringResource(R.string.top_level_folder_name)
             OutlinedClickableTextField(
-                value = if (editablePasswordState.folder.text.toString() == FoldersApi.DEFAULT_FOLDER_UUID) {
-                    stringResource(id = R.string.top_level_folder_name)
-                } else {
-                    folders.firstOrNull { it.id == editablePasswordState.folder.text.toString() }?.label
-                        ?: stringResource(id = R.string.top_level_folder_name)
+                state = editablePasswordState.folder,
+                outputTransformation = {
+                    val label = if (editablePasswordState.folder.text == FoldersApi.DEFAULT_FOLDER_UUID) {
+                        topLevelFolderLabel
+                    } else {
+                        folders.firstOrNull { it.id == editablePasswordState.folder.text }?.label ?: topLevelFolderLabel
+                    }
+                    replace(0, length, label)
                 },
                 label = stringResource(id = R.string.folder),
                 onClick = {
@@ -477,7 +505,10 @@ fun EditablePasswordView(
                         .fillMaxWidth()
                         .padding(bottom = 16.dp)
                         .padding(horizontal = 16.dp),
-                    textObfuscationMode = if (showValue) TextObfuscationMode.Visible else TextObfuscationMode.System
+                    textObfuscationMode = if (showValue) TextObfuscationMode.Visible else TextObfuscationMode.System,
+                    colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                    shape = OutlinedTextFieldDefaults.roundedShape,
+                    labelPosition = TextFieldLabelPosition.Inside()
                 )
             } else {
                 OutlinedTextField(
@@ -529,6 +560,9 @@ fun EditablePasswordView(
 
                         else -> null
                     },
+                    colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                    shape = OutlinedTextFieldDefaults.roundedShape,
+                    labelPosition = TextFieldLabelPosition.Inside()
                 )
             }
 
@@ -541,7 +575,10 @@ fun EditablePasswordView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 24.dp)
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 16.dp),
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                shape = OutlinedTextFieldDefaults.roundedShape,
+                labelPosition = TextFieldLabelPosition.Inside()
             )
         }
 
@@ -689,7 +726,7 @@ fun EditablePasswordView(
 
     if (showOtpDialog) {
         EditOtpDialog(
-            currentOtp = otp ?: OTP(""),
+            currentOtp = currentOtp ?: OTP(""),
             onDismissRequest = {
                 showOtpDialog = false
             },
@@ -702,7 +739,7 @@ fun EditablePasswordView(
                 )
                 val index = editablePasswordState.customFields.indexOfFirst { it.second == OTP.CUSTOM_FIELD_LABEL }
                 if (index != -1) {
-                    editablePasswordState.customFields[index] = newOtpField
+                    editablePasswordState.customFields[index].third.setTextAndPlaceCursorAtEnd(json.encodeToString(otp))
                 } else {
                     editablePasswordState.customFields.add(newOtpField)
                 }

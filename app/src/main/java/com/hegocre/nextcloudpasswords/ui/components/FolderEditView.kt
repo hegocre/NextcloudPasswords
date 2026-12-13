@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
@@ -21,8 +24,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,6 +37,7 @@ import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -47,17 +53,17 @@ class EditableFolderState(
     originalFolder: Folder?,
     defaultParent: String = FoldersApi.DEFAULT_FOLDER_UUID
 ) {
-    var label by mutableStateOf(originalFolder?.label ?: "")
-    var parent by mutableStateOf(originalFolder?.parent ?: defaultParent)
+    val label = TextFieldState(originalFolder?.label ?: "")
+    val parent = TextFieldState(originalFolder?.parent ?: defaultParent)
     var favorite by mutableStateOf(originalFolder?.favorite ?: false)
     private var originalValues = editableValues()
 
-    private fun editableValues(): List<String> = listOf(label, parent, favorite.toString())
+    private fun editableValues(): List<String> = listOf(label.text.toString(), parent.text.toString(), favorite.toString())
 
     fun hasChanges(): Boolean = editableValues() != originalValues
 
     fun isValid(): Boolean {
-        return label.isNotBlank()
+        return label.text.isNotBlank()
     }
 
     companion object {
@@ -67,8 +73,8 @@ class EditableFolderState(
             },
             restore = {
                 EditableFolderState(null).apply {
-                    label = it[0]
-                    parent = it[1]
+                    label.setTextAndPlaceCursorAtEnd(it[0])
+                    parent.setTextAndPlaceCursorAtEnd(it[1])
                     favorite = it[2].toBooleanStrictOrNull() ?: false
                     originalValues = it.subList(3, it.size)
                 }
@@ -166,31 +172,36 @@ fun EditableFolderView(
 
         item(key = "folder_label") {
             OutlinedTextField(
-                value = editableFolderState.label,
-                onValueChange = { newText -> editableFolderState.label = newText },
+                state = editableFolderState.label,
                 label = { Text(text = stringResource(id = R.string.password_folder_attr_label)) },
-                singleLine = true,
-                maxLines = 1,
+                lineLimits = TextFieldLineLimits.SingleLine,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)
                     .padding(horizontal = 16.dp),
-                isError = showFieldErrors && editableFolderState.label.isBlank(),
-                supportingText = if (showFieldErrors && editableFolderState.label.isBlank()) {
+                isError = showFieldErrors && editableFolderState.label.text.isBlank(),
+                supportingText = if (showFieldErrors && editableFolderState.label.text.isBlank()) {
                     {
                         Text(text = stringResource(id = R.string.error_field_cannot_be_empty))
                     }
-                } else null
+                } else null,
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                shape = OutlinedTextFieldDefaults.roundedShape,
+                labelPosition = TextFieldLabelPosition.Inside()
             )
         }
 
         item(key = "folder_parent") {
+            val homeLabel = stringResource(R.string.top_level_folder_name)
             OutlinedClickableTextField(
-                value = if (editableFolderState.parent == FoldersApi.DEFAULT_FOLDER_UUID) {
-                    stringResource(id = R.string.top_level_folder_name)
-                } else {
-                    folders.firstOrNull { it.id == editableFolderState.parent }?.label
-                        ?: stringResource(id = R.string.top_level_folder_name)
+                state = editableFolderState.parent,
+                outputTransformation = {
+                    val label = if (editableFolderState.parent.text == FoldersApi.DEFAULT_FOLDER_UUID) {
+                        homeLabel
+                    } else {
+                        folders.firstOrNull { it.id == editableFolderState.parent.text }?.label ?: homeLabel
+                    }
+                    replace(0, length, label)
                 },
                 label = stringResource(id = R.string.folder_attr_parent_folder),
                 onClick = { showFolderDialog = true },
@@ -273,9 +284,9 @@ fun EditableFolderView(
     if (showFolderDialog) {
         SelectFolderDialog(
             folders = folders,
-            currentFolder = editableFolderState.parent,
+            currentFolder = editableFolderState.parent.text.toString(),
             onSelectClick = { folder ->
-                editableFolderState.parent = folder
+                editableFolderState.parent.setTextAndPlaceCursorAtEnd(folder)
                 showFolderDialog = false
             },
             onDismissRequest = {

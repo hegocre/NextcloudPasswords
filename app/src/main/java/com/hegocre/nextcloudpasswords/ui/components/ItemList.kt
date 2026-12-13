@@ -511,6 +511,7 @@ fun FolderRow(
     passwordCount: Int? = null,
     onFolderClick: ((Folder) -> Unit)? = null,
     onFolderLongClick: ((Folder) -> Unit)? = null,
+    containerColor: Color? = null
 ) {
     ListItem(
         leadingContent = {
@@ -543,6 +544,11 @@ fun FolderRow(
                 onLongClick = {
                     onFolderLongClick?.invoke(folder)
                 }
+            ),
+        colors = ListItemDefaults.colors()
+            .copy(
+                containerColor = containerColor ?: ListItemDefaults.colors().containerColor,
+                draggedContainerColor = ListItemDefaults.colors().draggedContainerColor
             )
     )
 }

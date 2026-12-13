@@ -791,22 +791,22 @@ fun NCPNavHost(
                                         if (selectedFolder == null) {
                                             val newFolder = keychain?.let {
                                                 NewFolder(
-                                                    label = editableFolderState.label.encryptValue(
+                                                    label = editableFolderState.label.text.toString().encryptValue(
                                                         it.current,
                                                         it
                                                     ),
                                                     cseType = "CSEv1r1",
                                                     cseKey = it.current,
-                                                    parent = editableFolderState.parent,
+                                                    parent = editableFolderState.parent.text.toString(),
                                                     edited = 0,
                                                     hidden = false,
                                                     favorite = editableFolderState.favorite
                                                 )
                                             } ?: NewFolder(
-                                                label = editableFolderState.label,
+                                                label = editableFolderState.label.text.toString(),
                                                 cseType = "none",
                                                 cseKey = "",
-                                                parent = editableFolderState.parent,
+                                                parent = editableFolderState.parent.text.toString(),
                                                 edited = 0,
                                                 hidden = false,
                                                 favorite = editableFolderState.favorite
@@ -829,25 +829,25 @@ fun NCPNavHost(
                                                 UpdatedFolder(
                                                     id = selectedFolder.id,
                                                     revision = selectedFolder.revision,
-                                                    label = editableFolderState.label.encryptValue(
+                                                    label = editableFolderState.label.text.toString().encryptValue(
                                                         it.current,
                                                         it
                                                     ),
                                                     cseType = "CSEv1r1",
                                                     cseKey = it.current,
-                                                    parent = editableFolderState.parent,
-                                                    edited = if (editableFolderState.label == selectedFolder.label) selectedFolder.edited else 0,
+                                                    parent = editableFolderState.parent.text.toString(),
+                                                    edited = if (editableFolderState.label.text == selectedFolder.label) selectedFolder.edited else 0,
                                                     hidden = selectedFolder.hidden,
                                                     favorite = editableFolderState.favorite
                                                 )
                                             } ?: UpdatedFolder(
                                                 id = selectedFolder.id,
                                                 revision = selectedFolder.revision,
-                                                label = editableFolderState.label,
+                                                label = editableFolderState.label.text.toString(),
                                                 cseType = "none",
                                                 cseKey = "",
-                                                parent = editableFolderState.parent,
-                                                edited = if (editableFolderState.label == selectedFolder.label) selectedFolder.edited else 0,
+                                                parent = editableFolderState.parent.text.toString(),
+                                                edited = if (editableFolderState.label.text == selectedFolder.label) selectedFolder.edited else 0,
                                                 hidden = selectedFolder.hidden,
                                                 favorite = editableFolderState.favorite
                                             )
