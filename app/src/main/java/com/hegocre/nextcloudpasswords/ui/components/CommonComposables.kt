@@ -9,9 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -23,6 +24,7 @@ import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -42,8 +44,7 @@ import kotlinx.coroutines.awaitCancellation
 
 @Composable
 fun OutlinedTextFieldWithCaption(
-    text: String,
-    onValueChange: (String) -> Unit,
+    state: TextFieldState,
     modifier: Modifier = Modifier,
     label: String = "",
     captionText: String = "",
@@ -59,21 +60,26 @@ fun OutlinedTextFieldWithCaption(
     Column(modifier = modifier) {
         OutlinedTextField(
             modifier = Modifier.align(Alignment.CenterHorizontally),
-            value = text,
-            maxLines = 1,
-            singleLine = true,
-            onValueChange = onValueChange,
+            state = state,
+            lineLimits = TextFieldLineLimits.SingleLine,
             label = { Text(text = label) },
             keyboardOptions = KeyboardOptions.Default.copy(
                 imeAction = ImeAction.Done,
                 keyboardType = keyboardType
             ),
-            keyboardActions = KeyboardActions(onDone = {
+            onKeyboardAction = {
                 onDone()
                 keyboardController?.hide()
-            }),
+                it()
+            },
             isError = isError,
-            trailingIcon = trailingIcon
+            trailingIcon = trailingIcon,
+            colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                focusedContainerColor = Color.Transparent,
+                unfocusedContainerColor = Color.Transparent
+            ),
+            shape = OutlinedTextFieldDefaults.roundedShape,
+            labelPosition = TextFieldLabelPosition.Inside()
         )
 
         if (captionText.isNotBlank() || isError) {
@@ -118,7 +124,10 @@ fun OutlinedSecureTextFieldWithCaption(
             ),
             isError = isError,
             textObfuscationMode = textObfuscationMode,
-            trailingIcon = trailingIcon
+            trailingIcon = trailingIcon,
+            colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+            shape = OutlinedTextFieldDefaults.roundedShape,
+            labelPosition = TextFieldLabelPosition.Inside()
         )
 
         if (captionText.isNotBlank() || isError) {
@@ -141,11 +150,11 @@ fun OutlinedSecureTextFieldWithCaption(
 
 @Composable
 fun OutlinedClickableTextField(
-    value: String,
+    state: TextFieldState,
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    textObfuscationMode: TextObfuscationMode = TextObfuscationMode.Visible,
+    outputTransformation: OutputTransformation? = null,
     textStyle: TextStyle = LocalTextStyle.current
 ) {
     val interactionSource = remember { MutableInteractionSource() }
@@ -154,16 +163,20 @@ fun OutlinedClickableTextField(
         InterceptPlatformTextInput(interceptor = { _, _ ->
             awaitCancellation()
         }) {
-            OutlinedSecureTextField(
-                state = rememberTextFieldState(value),
+            OutlinedTextField(
+                state = state,
                 label = { Text(text = label) },
                 modifier = modifier,
                 inputTransformation = InputTransformation {
                     revertAllChanges()
                 },
-                colors = OutlinedTextFieldDefaults.colors(cursorColor = Color.Transparent),
-                textObfuscationMode = textObfuscationMode,
-                textStyle = textStyle
+                outputTransformation = outputTransformation,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                readOnly = true,
+                textStyle = textStyle,
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                shape = OutlinedTextFieldDefaults.roundedShape,
+                labelPosition = TextFieldLabelPosition.Inside()
             )
         }
         Box(
@@ -184,8 +197,7 @@ fun OutlinedClickableTextField(
 fun OutlinedTextFieldPreview() {
     NextcloudPasswordsTheme {
         OutlinedTextFieldWithCaption(
-            text = "Hello World",
-            onValueChange = {},
+            state = rememberTextFieldState("Hello World"),
             captionText = "Caption here"
         )
     }

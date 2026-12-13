@@ -72,6 +72,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import android.webkit.ClientCertRequest
 import android.webkit.WebResourceResponse
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.core.content.ContextCompat
 import com.hegocre.nextcloudpasswords.utils.isDeviceLocalAddress
 import java.io.ByteArrayInputStream
@@ -133,7 +136,8 @@ fun LoginView(
             }
         }
 
-    val (urlText, setUrlText) = rememberSaveable { mutableStateOf("") }
+    //val (urlText, setUrlText) = rememberSaveable { mutableStateOf("") }
+    val urlState = rememberTextFieldState()
     var errorText by rememberSaveable { mutableStateOf("") }
     val errorMessages = listOf(
         stringResource(R.string.error_url_cannot_be_empty),
@@ -149,28 +153,28 @@ fun LoginView(
             modifier = Modifier.verticalScroll(rememberScrollState())
         ) {
             LoginCard(
-                text = urlText,
-                onTextChange = setUrlText,
+                urlFieldState = urlState,
                 errorText = errorText,
                 onLoginButtonClick = {
                     when {
-                        urlText.isBlank() -> {
+                        urlState.text.isBlank() -> {
                             errorText = errorMessages[0]
                         }
 
-                        urlText.startsWith("http://") -> {
+                        urlState.text.startsWith("http://") -> {
                             errorText = errorMessages[1]
                         }
 
                         else -> {
                             errorText = ""
 
-                            if (!urlText.startsWith("https://"))
-                                setUrlText(String.format("https://%s", urlText))
+                            if (!urlState.text.startsWith("https://"))
+                                urlState.setTextAndPlaceCursorAtEnd(String.format("https://%s", urlState.text.toString()))
 
                             loginIntent.putExtra(
                                 "login_url",
-                                if (urlText.startsWith("https://")) urlText else "https://$urlText"
+                                if (urlState.text.startsWith("https://"))
+                                    urlState.text.toString() else "https://${urlState.text}"
                             )
                             launchLoginWebView.launch(loginIntent)
                         }
@@ -191,8 +195,7 @@ fun LoginView(
 
 @Composable
 fun LoginCard(
-    text: String,
-    onTextChange: (String) -> Unit,
+    urlFieldState: TextFieldState,
     errorText: String,
     onLoginButtonClick: () -> Unit
 ) {
@@ -212,14 +215,13 @@ fun LoginCard(
             )
 
             OutlinedTextFieldWithCaption(
-                text = text,
-                onValueChange = onTextChange,
+                state = urlFieldState,
                 modifier = Modifier
                     .padding(vertical = 8.dp),
                 label = stringResource(id = R.string.login_server_url),
                 captionText = "${stringResource(R.string.example)}: https://cloud.example.com/",
                 errorText = errorText,
-                onDone = onLoginButtonClick
+                onDone = onLoginButtonClick,
             )
 
             Button(
@@ -537,7 +539,7 @@ fun NCPWebLoginScreen(
 @Composable
 fun PreviewCard() {
     NextcloudPasswordsTheme {
-        LoginCard("", {}, "") {}
+        LoginCard(rememberTextFieldState(), "") {}
     }
 }
 

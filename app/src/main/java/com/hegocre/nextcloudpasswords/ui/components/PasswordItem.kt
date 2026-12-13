@@ -286,7 +286,7 @@ fun PasswordItemContent(
                 val passwordLabel = stringResource(id = R.string.password_attr_password)
 
                 PasswordTextField(
-                    text = if (showPassword) password.password else "●".repeat(password.password.length),
+                    text = if (showPassword) password.password else '\u2022'.toString().repeat(password.password.length),
                     label = passwordLabel,
                     icon = {
                         Icon(
@@ -530,7 +530,7 @@ fun PasswordItemContent(
 
                             PasswordTextField(
                                 text = if (showSecret) customField.value else
-                                    "●".repeat(customField.value.length),
+                                    '\u2022'.toString().repeat(customField.value.length),
                                 label = customField.label,
                                 icon = {
                                     Icon(

@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -43,21 +44,23 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,6 +73,7 @@ import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.autofill.contentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -312,8 +316,8 @@ fun AddCustomFieldDialog(
         CustomField.TYPE_SECRET to stringResource(id = R.string.custom_field_type_secret)
     )
 
-    val (type, setType) = remember { mutableStateOf(CustomField.TYPE_TEXT) }
-    val (label, setLabel) = remember { mutableStateOf("") }
+    val typeState = rememberTextFieldState(CustomField.TYPE_TEXT)
+    val labelState = rememberTextFieldState()
 
     var typeMenuExpanded by remember { mutableStateOf(false) }
 
@@ -350,12 +354,20 @@ fun AddCustomFieldDialog(
                     ) {
                         OutlinedTextField(
                             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                            value = types[type] ?: "",
-                            onValueChange = {},
+                            state = typeState,
+                            outputTransformation = {
+                                replace(0, length, types[typeState.text.toString()] ?: "")
+                            },
                             readOnly = true,
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeMenuExpanded) },
                             label = { Text(text = stringResource(id = R.string.custom_field_type)) },
-                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
+                            colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                                cursorColor = Color.Transparent,
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent
+                            ),
+                            shape = OutlinedTextFieldDefaults.roundedShape,
+                            labelPosition = TextFieldLabelPosition.Inside()
                         )
 
                         ExposedDropdownMenu(
@@ -366,7 +378,7 @@ fun AddCustomFieldDialog(
                                 DropdownMenuItem(
                                     text = { Text(text = type.value) },
                                     onClick = {
-                                        setType(type.key)
+                                        typeState.setTextAndPlaceCursorAtEnd(type.key)
                                         typeMenuExpanded = false
                                     },
                                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
@@ -377,27 +389,31 @@ fun AddCustomFieldDialog(
 
                     OutlinedTextField(
                         modifier = Modifier.padding(bottom = 16.dp, top = 8.dp),
-                        value = label,
-                        onValueChange = setLabel,
-                        singleLine = true,
-                        maxLines = 1,
+                        state = labelState,
+                        lineLimits = TextFieldLineLimits.SingleLine,
                         label = { Text(text = stringResource(id = R.string.custom_field_label)) },
-                        isError = showEmptyError && label.isBlank(),
-                        supportingText = if (showEmptyError && label.isBlank()) {
+                        isError = showEmptyError && labelState.text.isBlank(),
+                        supportingText = if (showEmptyError && labelState.text.isBlank()) {
                             {
                                 Text(text = stringResource(id = R.string.error_field_cannot_be_empty))
                             }
-                        } else null
+                        } else null,
+                        colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent
+                        ),
+                        shape = OutlinedTextFieldDefaults.roundedShape,
+                        labelPosition = TextFieldLabelPosition.Inside()
                     )
                 }
 
 
                 TextButton(
                     onClick = {
-                        if (label.isBlank()) {
+                        if (labelState.text.isBlank()) {
                             showEmptyError = true
                         } else {
-                            onAddClick(type, label)
+                            onAddClick(typeState.text.toString(), labelState.text.toString())
                         }
                     },
                     modifier = Modifier
@@ -429,15 +445,14 @@ fun EditOtpDialog(
         OTP.Companion.Algorithm.SHA512 to OTP.Companion.Algorithm.SHA512.uppercase()
     )
 
-    //val (secret, setSecret) = remember { mutableStateOf(currentOtp.secret) }
-    val secretTextState = rememberTextFieldState(initialText = currentOtp.secret)
-    val (type, setType) = remember { mutableStateOf(currentOtp.type) }
-    val (algorithm, setAlgorithm) = remember { mutableStateOf(currentOtp.algorithm) }
-    val (digits, setDigits) = remember { mutableStateOf(currentOtp.digits.toString()) }
-    val (counter, setCounter) = remember { mutableStateOf(currentOtp.counter.toString()) }
-    val (period, setPeriod) = remember { mutableStateOf(currentOtp.period.toString()) }
-    val (issuer, setIssuer) = remember { mutableStateOf(currentOtp.issuer) }
-    val (accountName, setAccountName) = remember { mutableStateOf(currentOtp.accountName) }
+    val secretState = rememberTextFieldState(initialText = currentOtp.secret)
+    val typeState = rememberTextFieldState(currentOtp.type)
+    val algorithmState = rememberTextFieldState(currentOtp.algorithm)
+    val digitsState = rememberTextFieldState(currentOtp.digits.toString())
+    val counterState = rememberTextFieldState(currentOtp.counter.toString())
+    val periodState = rememberTextFieldState(currentOtp.period.toString())
+    val issuerState = rememberTextFieldState(currentOtp.issuer ?: "")
+    val accountNameState = rememberTextFieldState(currentOtp.accountName ?: "")
 
 
     var typeMenuExpanded by remember { mutableStateOf(false) }
@@ -470,14 +485,14 @@ fun EditOtpDialog(
                                 if (otpUri != null) {
                                     try {
                                         val otp = OTP.fromUrl(otpUri)
-                                        secretTextState.setTextAndPlaceCursorAtEnd(otp.secret)
-                                        setType(otp.type)
-                                        setAlgorithm(otp.algorithm)
-                                        setDigits(otp.digits.toString())
-                                        setCounter(otp.counter.toString())
-                                        setPeriod(otp.period.toString())
-                                        setIssuer(otp.issuer)
-                                        setAccountName(otp.accountName)
+                                        secretState.setTextAndPlaceCursorAtEnd(otp.secret)
+                                        typeState.setTextAndPlaceCursorAtEnd(otp.type)
+                                        algorithmState.setTextAndPlaceCursorAtEnd(otp.algorithm)
+                                        digitsState.setTextAndPlaceCursorAtEnd(otp.digits.toString())
+                                        counterState.setTextAndPlaceCursorAtEnd(otp.counter.toString())
+                                        periodState.setTextAndPlaceCursorAtEnd(otp.period.toString())
+                                        issuerState.setTextAndPlaceCursorAtEnd(otp.issuer ?: "")
+                                        accountNameState.setTextAndPlaceCursorAtEnd(otp.accountName ?: "")
                                     } catch (e: OtpParseException) {
                                         Toast.makeText(context, resources.getString(e.stringResId), Toast.LENGTH_LONG).show()
                                     }
@@ -518,15 +533,15 @@ fun EditOtpDialog(
                 ) {
                     var showSecret by rememberSaveable { mutableStateOf(false) }
                     OutlinedSecureTextField(
-                        state = secretTextState,
+                        state = secretState,
                         textStyle = LocalTextStyle.current.copy(fontFamily = FontFamily(Font(R.font.dejavu_sans_mono))),
                         label = { Text(text = stringResource(R.string.otp_secret)) },
-                        isError = showInputErrors && !secretTextState.text.toString().isValidSecret(),
-                        supportingText = if (showInputErrors && secretTextState.text.isBlank()) {
+                        isError = showInputErrors && !secretState.text.toString().isValidSecret(),
+                        supportingText = if (showInputErrors && secretState.text.isBlank()) {
                             {
                                 Text(text = stringResource(id = R.string.error_field_cannot_be_empty))
                             }
-                        } else if (showInputErrors && !secretTextState.text.toString().isValidSecret()) {
+                        } else if (showInputErrors && !secretState.text.toString().isValidSecret()) {
                             {
                                 Text(text = stringResource(R.string.error_invalid_secret))
                             }
@@ -540,7 +555,13 @@ fun EditOtpDialog(
                                     contentDescription = stringResource(R.string.text_input_show_secret_toggle)
                                 )
                             }
-                        }
+                        },
+                        colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent
+                        ),
+                        shape = OutlinedTextFieldDefaults.roundedShape,
+                        labelPosition = TextFieldLabelPosition.Inside()
                     )
 
                     var showAdvancedOptions by rememberSaveable { mutableStateOf(false) }
@@ -565,12 +586,20 @@ fun EditOtpDialog(
                         ) {
                             OutlinedTextField(
                                 modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                                value = types[type] ?: "",
-                                onValueChange = {},
+                                state = typeState,
+                                outputTransformation = {
+                                    replace(0, length, types[typeState.text.toString()] ?: "")
+                                },
                                 readOnly = true,
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeMenuExpanded) },
                                 label = { Text(text = stringResource(R.string.otp_type)) },
-                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
+                                colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                                    cursorColor = Color.Transparent,
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent
+                                ),
+                                shape = OutlinedTextFieldDefaults.roundedShape,
+                                labelPosition = TextFieldLabelPosition.Inside()
                             )
 
                             ExposedDropdownMenu(
@@ -581,7 +610,7 @@ fun EditOtpDialog(
                                     DropdownMenuItem(
                                         text = { Text(text = type.value) },
                                         onClick = {
-                                            setType(type.key)
+                                            typeState.setTextAndPlaceCursorAtEnd(type.key)
                                             typeMenuExpanded = false
                                         },
                                         contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
@@ -597,12 +626,20 @@ fun EditOtpDialog(
                         ) {
                             OutlinedTextField(
                                 modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                                value = algorithms[algorithm] ?: "",
-                                onValueChange = {},
+                                state = algorithmState,
+                                outputTransformation = {
+                                    replace(0, length, algorithms[algorithmState.text.toString()] ?: "")
+                                },
                                 readOnly = true,
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = algorithmMenuExpanded) },
                                 label = { Text(text = stringResource(R.string.otp_algorithm)) },
-                                colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
+                                colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                                    cursorColor = Color.Transparent,
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent
+                                ),
+                                shape = OutlinedTextFieldDefaults.roundedShape,
+                                labelPosition = TextFieldLabelPosition.Inside()
                             )
 
                             ExposedDropdownMenu(
@@ -613,7 +650,7 @@ fun EditOtpDialog(
                                     DropdownMenuItem(
                                         text = { Text(text = algorithm.value) },
                                         onClick = {
-                                            setAlgorithm(algorithm.key)
+                                            algorithmState.setTextAndPlaceCursorAtEnd(algorithm.key)
                                             algorithmMenuExpanded = false
                                         },
                                         contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
@@ -624,56 +661,83 @@ fun EditOtpDialog(
 
                         OutlinedTextField(
                             modifier = Modifier.padding(bottom = 0.dp, top = 16.dp),
-                            value = digits,
-                            onValueChange = { if (it.toIntOrNull() != null || it.isEmpty()) setDigits(it) },
-                            singleLine = true,
-                            maxLines = 1,
+                            state = digitsState,
+                            inputTransformation = {
+                                if (!(asCharSequence().isDigitsOnly() || asCharSequence().isEmpty())) {
+                                    revertAllChanges()
+                                }
+                            },
+                            lineLimits = TextFieldLineLimits.SingleLine,
                             label = { Text(text = stringResource(R.string.otp_digits)) },
                             placeholder = { Text(text = "6") },
                             keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Number),
-                            isError = showInputErrors && (digits.toIntOrNull() ?: 6) !in 6..9,
-                            supportingText = if (showInputErrors && (digits.toIntOrNull() ?: 6) !in 6..9) {
+                            isError = showInputErrors && (digitsState.text.toString().toIntOrNull() ?: 6) !in 6..9,
+                            supportingText = if (showInputErrors && (digitsState.text.toString().toIntOrNull() ?: 6) !in 6..9) {
                                 {
                                     Text(text = stringResource(id = R.string.otp_invalid_digit_range_error))
                                 }
-                            } else null
+                            } else null,
+                            colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent
+                            ),
+                            shape = OutlinedTextFieldDefaults.roundedShape,
+                            labelPosition = TextFieldLabelPosition.Inside()
                         )
 
-                        if (type == OTP.Companion.Type.HOTP) {
+                        if (typeState.text == OTP.Companion.Type.HOTP) {
                             OutlinedTextField(
                                 modifier = Modifier.padding(bottom = 8.dp, top = 16.dp),
-                                value = counter,
-                                onValueChange = { if ((it.toLongOrNull() != null && it.toLong() >= 0) || it.isEmpty()) setCounter(it) },
-                                singleLine = true,
-                                maxLines = 1,
+                                state = counterState,
+                                inputTransformation = {
+                                    if (!(asCharSequence().isDigitsOnly() || asCharSequence().isEmpty())) {
+                                        revertAllChanges()
+                                    }
+                                },
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 label = { Text(text = stringResource(R.string.otp_counter)) },
                                 placeholder = { Text(text = "0") },
                                 keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Number),
-                                isError = showInputErrors && (counter.toLongOrNull() ?: 30L) < 0,
-                                supportingText = if (showInputErrors && (counter.toLongOrNull() ?: 30L) < 0) {
+                                isError = showInputErrors && (counterState.text.toString().toLongOrNull() ?: 30L) < 0,
+                                supportingText = if (showInputErrors && (counterState.text.toString().toLongOrNull() ?: 30L) < 0) {
                                     {
                                         Text(text = stringResource(id = R.string.otp_invalid_counter_error))
                                     }
-                                } else null
+                                } else null,
+                                colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent
+                                ),
+                                shape = OutlinedTextFieldDefaults.roundedShape,
+                                labelPosition = TextFieldLabelPosition.Inside()
                             )
                         }
 
-                        if (type == OTP.Companion.Type.TOTP) {
+                        if (typeState.text == OTP.Companion.Type.TOTP) {
                             OutlinedTextField(
                                 modifier = Modifier.padding(bottom = 8.dp, top = 16.dp),
-                                value = period,
-                                onValueChange = { if ((it.toIntOrNull() != null && it.toInt() >= 0) || it.isEmpty()) setPeriod(it) },
-                                singleLine = true,
-                                maxLines = 1,
+                                state = periodState,
+                                inputTransformation = {
+                                    if (!(asCharSequence().isDigitsOnly() || asCharSequence().isEmpty())) {
+                                        revertAllChanges()
+                                    }
+                                },
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 label = { Text(text = stringResource(R.string.otp_period)) },
                                 placeholder = { Text(text = "30") },
                                 keyboardOptions = KeyboardOptions.Default.copy(keyboardType = KeyboardType.Number),
-                                isError = showInputErrors && (period.toIntOrNull() ?: 30) < 1,
-                                supportingText = if (showInputErrors && (period.toIntOrNull() ?: 30) < 1) {
+                                isError = showInputErrors && (periodState.text.toString().toIntOrNull() ?: 30) < 1,
+                                supportingText = if (showInputErrors && (periodState.text.toString().toIntOrNull() ?: 30) < 1) {
                                     {
                                         Text(text = stringResource(id = R.string.otp_invalid_period_error))
                                     }
-                                } else null
+                                } else null,
+                                colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent
+                                ),
+                                shape = OutlinedTextFieldDefaults.roundedShape,
+                                labelPosition = TextFieldLabelPosition.Inside()
                             )
                         }
                     }
@@ -692,22 +756,22 @@ fun EditOtpDialog(
 
                     TextButton(
                         onClick = {
-                            if (!secretTextState.text.toString().isValidSecret() ||
-                                (digits.toIntOrNull() ?: 6) !in 6..9 ||
-                                (type == OTP.Companion.Type.TOTP && (period.toIntOrNull() ?: 30) < 1) ||
-                                (type == OTP.Companion.Type.HOTP && (counter.toLongOrNull() ?: 30L) < 0)
+                            if (!secretState.text.toString().isValidSecret() ||
+                                (digitsState.text.toString().toIntOrNull() ?: 6) !in 6..9 ||
+                                (typeState.text == OTP.Companion.Type.TOTP && (periodState.text.toString().toIntOrNull() ?: 30) < 1) ||
+                                (typeState.text == OTP.Companion.Type.HOTP && (counterState.text.toString().toLongOrNull() ?: 30L) < 0)
                             ) {
                                 showInputErrors = true
                             } else {
                                 onSaveClick(
-                                    OTP(secretTextState.text.toString(),
-                                        type,
-                                        algorithm,
-                                        digits.toIntOrNull() ?: 6,
-                                        counter.toLongOrNull() ?: 0L,
-                                        period.toIntOrNull() ?: 30,
-                                        issuer,
-                                        accountName
+                                    OTP(secretState.text.toString(),
+                                        typeState.text.toString(),
+                                        algorithmState.text.toString(),
+                                        digitsState.text.toString().toIntOrNull() ?: 6,
+                                        counterState.text.toString().toLongOrNull() ?: 0L,
+                                        periodState.text.toString().toIntOrNull() ?: 30,
+                                        issuerState.text.toString().ifBlank { null },
+                                        accountNameState.text.toString().ifBlank { null }
                                     )
                                 )
                             }
@@ -792,7 +856,12 @@ fun SelectFolderDialog(
                                         setSelectedFolderId(
                                             parentFolder?.id ?: FoldersApi.DEFAULT_FOLDER_UUID
                                         )
-                                    }
+                                    },
+                                    colors = ListItemDefaults.colors()
+                                        .copy(
+                                            containerColor = Color.Transparent,
+                                            draggedContainerColor = ListItemDefaults.colors().draggedContainerColor
+                                        )
                                 )
                             }
                         }
@@ -803,7 +872,8 @@ fun SelectFolderDialog(
                                 onFolderClick = {
                                     setSelectedFolderId(folder.id)
                                 },
-                                modifier = Modifier
+                                modifier = Modifier,
+                                containerColor = Color.Transparent
                             )
                         }
                     }
@@ -886,7 +956,13 @@ fun InputPasscodeDialog(
                         if (length > 16 || !(asCharSequence().isDigitsOnly() || asCharSequence().isEmpty())) {
                             revertAllChanges()
                         }
-                    }
+                    },
+                    colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent
+                    ),
+                    shape = OutlinedTextFieldDefaults.roundedShape,
+                    labelPosition = TextFieldLabelPosition.Inside()
                 )
 
 
@@ -981,7 +1057,7 @@ fun PasswordGenerationDialog(
         RequestedPassword.STRENGTH_LOW to stringResource(id = R.string.password_strength_low)
     )
 
-    val (strength, setStrength) = remember { mutableIntStateOf(RequestedPassword.STRENGTH_STANDARD) }
+    val strengthState = rememberTextFieldState(RequestedPassword.STRENGTH_STANDARD.toString())
     val (includeDigits, setIncludeDigits) = remember { mutableStateOf(true) }
     val (includeSymbols, setIncludeSymbols) = remember { mutableStateOf(true) }
 
@@ -989,9 +1065,15 @@ fun PasswordGenerationDialog(
     LaunchedEffect(Unit) {
         val lastValues = PreferencesManager.getInstance(context)
             .getPasswordGenerationOptions()?.split(";") ?: listOf()
-        setStrength(lastValues.getOrNull(0)?.toIntOrNull() ?: strength)
-        setIncludeDigits(lastValues.getOrNull(1)?.toBooleanStrictOrNull() ?: includeDigits)
-        setIncludeSymbols(lastValues.getOrNull(2)?.toBooleanStrictOrNull() ?: includeSymbols)
+        lastValues.getOrNull(0)?.toIntOrNull()?.let {
+            strengthState.setTextAndPlaceCursorAtEnd(it.toString())
+        }
+        lastValues.getOrNull(1)?.toBooleanStrictOrNull()?.let {
+            setIncludeDigits(it)
+        }
+        lastValues.getOrNull(2)?.toBooleanStrictOrNull()?.let {
+            setIncludeSymbols(it)
+        }
     }
 
     var typeMenuExpanded by remember { mutableStateOf(false) }
@@ -1031,12 +1113,20 @@ fun PasswordGenerationDialog(
                     ) {
                         OutlinedTextField(
                             modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
-                            value = strengthValues[strength] ?: "",
-                            onValueChange = {},
+                            state = strengthState,
+                            outputTransformation = {
+                                replace(0, length, strengthValues[strengthState.text.toString().toInt()] ?: "")
+                            },
                             readOnly = true,
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = typeMenuExpanded) },
                             label = { Text(text = stringResource(id = R.string.password_generation_strength)) },
-                            colors = ExposedDropdownMenuDefaults.outlinedTextFieldColors()
+                            colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                                cursorColor = Color.Transparent,
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent
+                            ),
+                            shape = OutlinedTextFieldDefaults.roundedShape,
+                            labelPosition = TextFieldLabelPosition.Inside()
                         )
 
                         ExposedDropdownMenu(
@@ -1047,7 +1137,7 @@ fun PasswordGenerationDialog(
                                 DropdownMenuItem(
                                     text = { Text(text = strengthValue.value) },
                                     onClick = {
-                                        setStrength(strengthValue.key)
+                                        strengthState.setTextAndPlaceCursorAtEnd(strengthValue.key.toString())
                                         typeMenuExpanded = false
                                     },
                                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding
@@ -1094,10 +1184,13 @@ fun PasswordGenerationDialog(
                 val coroutineScope = rememberCoroutineScope()
                 TextButton(
                     onClick = {
-                        onGenerate(strength, includeDigits, includeSymbols)
+                        onGenerate(
+                            strengthState.text.toString().toIntOrNull() ?: RequestedPassword.STRENGTH_STANDARD,
+                            includeDigits,
+                            includeSymbols)
                         coroutineScope.launch(Dispatchers.IO) {
                             PreferencesManager.getInstance(context).setPasswordGenerationOptions(
-                                "$strength;$includeDigits;$includeSymbols"
+                                "${strengthState.text.toString().toIntOrNull() ?: RequestedPassword.STRENGTH_STANDARD};$includeDigits;$includeSymbols"
                             )
                         }
                     },
