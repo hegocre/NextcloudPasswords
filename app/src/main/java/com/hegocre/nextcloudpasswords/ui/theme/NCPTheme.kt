@@ -13,7 +13,6 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -56,13 +55,11 @@ fun NextcloudPasswordsTheme(
             .collectAsState(initial = false)
         val instanceColorString by preferencesManager.getInstanceColor()
             .collectAsState(initial = "#745bca")
-        val instanceColor by remember {
-            derivedStateOf {
-                try {
-                    Color(instanceColorString.toColorInt())
-                } catch (_: IllegalArgumentException) {
-                    Color(0xFF745BCA)
-                }
+        val instanceColor = remember(instanceColorString) {
+            try {
+                Color(instanceColorString.toColorInt())
+            } catch (_: IllegalArgumentException) {
+                Color(0xFF745BCA)
             }
         }
         val useSystemDynamicColor by preferencesManager.getUseSystemDynamicColor()

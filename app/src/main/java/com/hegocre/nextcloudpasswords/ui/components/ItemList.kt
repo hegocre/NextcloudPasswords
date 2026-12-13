@@ -41,7 +41,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -114,9 +113,7 @@ fun MixedLazyColumn(
     val shouldShowIcon by PreferencesManager.getInstance(context).getShowIcons()
         .collectAsState(initial = false, context = Dispatchers.IO)
     val listState = rememberLazyListState()
-    val knobRatio by remember {
-        derivedStateOf { (10f / ((passwords?.size ?: 0) + (folders?.size ?: 0))).coerceIn(0f, 1f) }
-    }
+    val knobRatio = (10f / ((passwords?.size ?: 0) + (folders?.size ?: 0))).coerceIn(0f, 1f)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -173,9 +170,7 @@ fun OTPLazyColumn(
     val shouldShowIcon by PreferencesManager.getInstance(context).getShowIcons()
         .collectAsState(initial = false, context = Dispatchers.IO)
     val listState = rememberLazyListState()
-    val knobRatio by remember {
-        derivedStateOf { (10f / (passwords?.size ?: 0)).coerceIn(0f, 1f) }
-    }
+    val knobRatio = (10f / (passwords?.size ?: 0)).coerceIn(0f, 1f)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -297,8 +292,8 @@ fun PasswordOTPRow(
 ) {
     val context = LocalContext.current
 
-    val customFields by remember {
-        derivedStateOf {
+    val customFields by remember(password.customFields) {
+        mutableStateOf(
             try {
                 if (password.customFields.isNotBlank()) {
                     Json.decodeFromString<List<CustomField>>(password.customFields)
@@ -308,21 +303,11 @@ fun PasswordOTPRow(
             } catch (_: Exception) {
                 listOf()
             }
-        }
+        )
     }
 
     val customFieldOtp by remember {
-        derivedStateOf { customFields.find { it.label == OTP.CUSTOM_FIELD_LABEL } }
-    }
-
-    var waitingForNewRevision by remember(password.id) { mutableStateOf(false) }
-    var initialRevision by remember(password.id) { mutableStateOf(password.revision) }
-
-    LaunchedEffect(password.revision) {
-        if (password.revision != initialRevision) {
-            waitingForNewRevision = false
-            initialRevision = password.revision
-        }
+        mutableStateOf(customFields.find { it.label == OTP.CUSTOM_FIELD_LABEL })
     }
 
     customFieldOtp?.let { otpField ->

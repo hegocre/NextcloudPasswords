@@ -57,7 +57,6 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.livedata.observeAsState
@@ -194,7 +193,7 @@ fun PasswordDetailsContent(
     val context = LocalContext.current
 
     val currentPasswordInfo = visiblePassword?.let { visible ->
-        val updatedPassword = remember {
+        val updatedPassword = remember (passwords, visiblePassword) {
             passwords.find { it.id == visible.first.id }
         }
         if (updatedPassword != null) {
@@ -321,8 +320,8 @@ fun PasswordItemContent(
         }
     }
 
-    val customFields by remember {
-        derivedStateOf {
+    val customFields by remember(password.customFields) {
+        mutableStateOf(
             try {
                 if (password.customFields.isNotBlank()) {
                     Json.decodeFromString<List<CustomField>>(password.customFields)
@@ -332,7 +331,7 @@ fun PasswordItemContent(
             } catch (_: Exception) {
                 listOf()
             }
-        }
+        )
     }
 
     var showRestorePasswordDialog by rememberSaveable { mutableStateOf(false) }
@@ -507,7 +506,7 @@ fun PasswordItemContent(
                 )
             }
 
-            val customFieldOtp by derivedStateOf { customFields.find { it.label == OTP.CUSTOM_FIELD_LABEL } }
+            val customFieldOtp = customFields.find { it.label == OTP.CUSTOM_FIELD_LABEL }
             customFieldOtp?.let { otpField ->
                 item(key = "${password.id}_otp") {
                     var otp by remember(otpField) {
@@ -694,7 +693,7 @@ fun PasswordItemContent(
                 }
             }
 
-            val customFieldsNoOtp by derivedStateOf { customFields.filterNot { it.label == OTP.CUSTOM_FIELD_LABEL } }
+            val customFieldsNoOtp = customFields.filterNot { it.label == OTP.CUSTOM_FIELD_LABEL }
             if (customFieldsNoOtp.isNotEmpty()) {
                 itemsIndexed(
                     items = customFieldsNoOtp,
