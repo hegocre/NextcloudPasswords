@@ -25,7 +25,6 @@ import com.hegocre.nextcloudpasswords.services.autofill.AssistStructureParser
 import com.hegocre.nextcloudpasswords.ui.components.NCPAppLockWrapper
 import com.hegocre.nextcloudpasswords.ui.components.NextcloudPasswordsApp
 import com.hegocre.nextcloudpasswords.ui.viewmodels.PasswordsViewModel
-import com.hegocre.nextcloudpasswords.utils.AppLockHelper
 import com.hegocre.nextcloudpasswords.utils.LogHelper
 import com.hegocre.nextcloudpasswords.utils.OkHttpRequest
 import com.hegocre.nextcloudpasswords.utils.enableEdgeToEdgeWithoutNavigationBarScrim
@@ -188,11 +187,6 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         passwordsViewModel.onResume()
         super.onResume()
-    }
-
-    override fun onDestroy() {
-        AppLockHelper.getInstance(this).enableLock()
-        super.onDestroy()
     }
 }
 
