@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
@@ -118,14 +119,14 @@ fun NextcloudPasswordsApp(
     LaunchedEffect(Unit) {
         if (autofillData != null && autofillData is AutofillData.ChoosePwd) searchExpanded = true
     }
-    val (searchQuery, setSearchQuery) = rememberSaveable { mutableStateOf(
+    val searchQueryState = rememberTextFieldState(
         when (autofillData) {
             is AutofillData.ChoosePwd -> autofillData.searchHint
             is AutofillData.SaveAutofill -> autofillData.searchHint
             is AutofillData.Save -> autofillData.searchHint
             else -> ""
-        }    
-    )}
+        }
+    )
 
     val server = remember {
         passwordsViewModel.server
@@ -216,14 +217,13 @@ fun NextcloudPasswordsApp(
                                         NCPScreen.OTP -> searchPlaceholder(passwordsViewModel.totalOTPPasswordCount.value)
                                     },
                                     getAvatarServiceRequest = passwordsViewModel::getAvatarServiceRequest,
-                                    searchQuery = searchQuery,
-                                    setSearchQuery = setSearchQuery,
+                                    searchQueryState = searchQueryState,
                                     autofillData = autofillData,
                                     searchExpanded = searchExpanded,
                                     onSearchClick = { searchExpanded = true },
                                     onSearchCloseClick = {
                                         searchExpanded = false
-                                        setSearchQuery("")
+                                        searchQueryState.clearText()
                                     },
                                     onTrashedPasswordsClick = {
                                         navController.navigate(NCPScreen.TrashedPasswords.name)
@@ -274,7 +274,7 @@ fun NextcloudPasswordsApp(
                         modifier = Modifier.padding(innerPadding),
                         navController = navController,
                         passwordsViewModel = passwordsViewModel,
-                        searchQuery = searchQuery,
+                        searchQuery = searchQueryState.text.toString(),
                         autofillData = autofillData,
                         modalSheetState = modalSheetState,
                         openPasswordDetails = { password, folderPath ->
@@ -327,7 +327,7 @@ fun NextcloudPasswordsApp(
                         searchVisibility = searchExpanded,
                         closeSearch = {
                             searchExpanded = false
-                            setSearchQuery("")
+                            searchQueryState.clearText()
                         },
                     )
 
