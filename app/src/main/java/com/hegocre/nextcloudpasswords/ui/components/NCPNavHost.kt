@@ -284,13 +284,9 @@ fun NCPNavHost(
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
                                     if (filteredPasswordList.isEmpty()) {
-                                        if (sessionOpen && autofillData != null && autofillData.isSave()) {
-                                            var hasNavigated by rememberSaveable {
-                                                mutableStateOf(
-                                                    false
-                                                )
-                                            }
-                                            if (!hasNavigated) {
+                                        var hasNavigated by rememberSaveable { mutableStateOf(false) }
+                                        if (!hasNavigated && sessionOpen && autofillData != null && autofillData.isSave()) {
+                                            LaunchedEffect(Unit) {
                                                 hasNavigated = true
                                                 navController.navigate("${NCPScreen.PasswordEdit.name}/")
                                             }
@@ -300,12 +296,14 @@ fun NCPNavHost(
                                     } else {
                                         var hasShownToast by rememberSaveable { mutableStateOf(false) }
                                         if (!hasShownToast && autofillData?.isSave() == true) {
-                                            hasShownToast = true
-                                            Toast.makeText(
-                                                context,
-                                                R.string.select_password_to_update_toast,
-                                                Toast.LENGTH_LONG
-                                            ).show()
+                                            LaunchedEffect(Unit) {
+                                                hasShownToast = true
+                                                Toast.makeText(
+                                                    context,
+                                                    R.string.select_password_to_update_toast,
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
                                         }
                                         MixedLazyColumn(
                                             passwords = filteredPasswordList,
