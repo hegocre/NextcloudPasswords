@@ -1,13 +1,13 @@
 package com.hegocre.nextcloudpasswords.databases.folderdatabase
 
-import androidx.lifecycle.LiveData
 import androidx.room.*
 import com.hegocre.nextcloudpasswords.data.folder.Folder
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface FolderDatabaseDao {
     @Query("SELECT * FROM folders")
-    fun fetchAllFolders(): LiveData<List<Folder>>
+    fun fetchAllFolders(): Flow<List<Folder>>
 
     @Query("SELECT id FROM folders")
     suspend fun fetchAllFoldersId(): List<String>

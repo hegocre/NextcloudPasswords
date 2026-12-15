@@ -94,7 +94,7 @@ class EditableStateChangesTest {
 
     @Test
     fun restoredFolderKeepsItsChanges() {
-        val state = EditableFolderState(null).apply { label = "Work" }
+        val state = EditableFolderState(null).apply { label.setTextAndPlaceCursorAtEnd("Work") }
 
         val restored = state.restoredBy(EditableFolderState.Saver)
 

@@ -57,9 +57,9 @@ import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -115,7 +115,9 @@ fun PasswordDetailsHost(
     onDismiss: () -> Unit,
     modalSheetState: SheetState
 ) {
-    val passwords by passwordsViewModel.passwords.observeAsState(listOf())
+    val passwordsDecryptionState by passwordsViewModel.passwords.collectAsState()
+    if (passwordsDecryptionState.isLoading) return
+    val passwords = passwordsDecryptionState.decryptedList
     val visiblePassword by passwordsViewModel.visiblePassword
 
     val detailsPlacement = passwordDetailsPlacement(
