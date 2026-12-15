@@ -1,6 +1,8 @@
 package com.hegocre.nextcloudpasswords.utils
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
 import androidx.fragment.app.FragmentActivity
@@ -31,7 +33,7 @@ fun showBiometricPrompt(
 
     // 3
     val biometricPrompt = BiometricPrompt(
-        context as FragmentActivity,
+        (context.findActivity() ?: return) as FragmentActivity,
         object : BiometricPrompt.AuthenticationCallback() {
             // 4
             override fun onAuthenticationError(
@@ -58,4 +60,10 @@ fun showBiometricPrompt(
     )
     // 7
     biometricPrompt.authenticate(promptInfo)
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
