@@ -41,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,7 +57,6 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.FoldersApi
-import com.hegocre.nextcloudpasswords.data.serversettings.ServerSettings
 import com.hegocre.nextcloudpasswords.ui.NCPScreen
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.ui.viewmodels.PasswordsViewModel
@@ -87,8 +85,8 @@ fun NextcloudPasswordsApp(
         backstackEntry.value?.destination?.route
     )
 
-    val keychain by passwordsViewModel.csEv1Keychain.observeAsState()
-    val serverSettings by passwordsViewModel.serverSettings.observeAsState(initial = ServerSettings())
+    val keychain by passwordsViewModel.csEv1Keychain.collectAsState()
+    val serverSettings by passwordsViewModel.serverSettings.collectAsState()
 
     val showPasswordDetails = rememberSaveable { mutableStateOf(false) }
     val modalSheetState = rememberBottomSheetState(

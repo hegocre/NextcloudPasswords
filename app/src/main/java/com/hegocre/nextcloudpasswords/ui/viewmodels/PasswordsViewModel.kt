@@ -8,8 +8,6 @@ import android.content.IntentFilter
 import android.os.Build
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
 import com.hegocre.nextcloudpasswords.api.ApiController
 import com.hegocre.nextcloudpasswords.api.Server
@@ -31,24 +29,29 @@ import com.hegocre.nextcloudpasswords.data.password.UpdatedPassword
 import com.hegocre.nextcloudpasswords.data.serversettings.ServerSettings
 import com.hegocre.nextcloudpasswords.data.user.UserController
 import com.hegocre.nextcloudpasswords.utils.AppLockHelper
+import com.hegocre.nextcloudpasswords.utils.ListDecryptionState
 import com.hegocre.nextcloudpasswords.utils.OkHttpRequest
 import com.hegocre.nextcloudpasswords.utils.PreferencesManager
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.net.MalformedURLException
 import java.net.URL
 
 class PasswordsViewModel(application: Application) : AndroidViewModel(application) {
     private val preferencesManager = PreferencesManager.getInstance(application)
 
-    private var masterPassword: MutableLiveData<String?> = MutableLiveData<String?>(null).also {
-        it.value = preferencesManager.getMasterPassword()
-    }
+    @Volatile
+    private var masterPassword = MutableStateFlow(preferencesManager.getMasterPassword())
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean>
@@ -67,12 +70,13 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     val masterPasswordInvalid: StateFlow<Boolean>
         get() = _masterPasswordInvalid.asStateFlow()
 
-    val clientDeauthorized: LiveData<Boolean>
-        field = MutableLiveData(false)
+    private val _clientDeauthorized = MutableStateFlow(false)
+    val clientDeauthorized: StateFlow<Boolean>
+        get() = _clientDeauthorized.asStateFlow()
 
     private val apiController = ApiController.getInstance(application)
 
-    val sessionOpen
+    val sessionOpen: StateFlow<Boolean>
         get() = apiController.sessionOpen
 
     private val _showSessionOpenError = MutableStateFlow(false)
@@ -83,19 +87,50 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     val showLocalNetworkAccessDialog: StateFlow<Boolean>
         get() = _showLocalNetworkAccessDialog.asStateFlow()
 
-    val csEv1Keychain: LiveData<CSEv1Keychain?>
+    val csEv1Keychain: StateFlow<CSEv1Keychain?>
         get() = apiController.csEv1Keychain
 
-    val serverSettings: LiveData<ServerSettings>
+    val serverSettings: StateFlow<ServerSettings>
         get() = apiController.serverSettings
 
     val server
         get() = UserController.getInstance(getApplication()).getServer()
 
-    val passwords: LiveData<List<Password>>
-        get() = PasswordController.getInstance(getApplication()).getPasswords()
-    val folders: LiveData<List<Folder>>
-        get() = FolderController.getInstance(getApplication()).getFolders()
+    val passwords: StateFlow<ListDecryptionState<Password>> = combine(
+        PasswordController.getInstance(getApplication()).getPasswords(),
+        csEv1Keychain
+    ) { encryptedPasswords, key ->
+        val list = withContext(Dispatchers.Default) {
+            encryptedPasswords.mapNotNull { item ->
+                item.decrypt(key)
+            }
+        }
+        ListDecryptionState(
+            decryptedList = list, isLoading = false
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ListDecryptionState(isLoading = true)
+    )
+
+    val folders: StateFlow<ListDecryptionState<Folder>> = combine(
+        FolderController.getInstance(getApplication()).getFolders(),
+        csEv1Keychain
+    ) { encryptedFolders, key ->
+        val list = withContext(Dispatchers.Default) {
+            encryptedFolders.mapNotNull { item ->
+                item.decrypt(key)
+            }
+        }
+        ListDecryptionState(
+            decryptedList = list, isLoading = false
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ListDecryptionState(isLoading = true)
+    )
 
     var visiblePassword = mutableStateOf<Pair<Password, List<String>>?>(null)
         private set
@@ -152,7 +187,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (_: PWDv1ChallengeMasterKeyNeededException) {
                 _needsMasterPassword.emit(true)
             } catch (_: ClientDeauthorizedException) {
-                clientDeauthorized.postValue(true)
+                _clientDeauthorized.value = true
             } catch (_: OkHttpRequest.Companion.LocalNetworkAccessPermissionRequiredException) {
                 _showLocalNetworkAccessDialog.emit(true)
                 _showSessionOpenError.emit(true)
@@ -162,7 +197,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
                     is PWDv1ChallengeMasterKeyInvalidException, is PWDv1ChallengePasswordException -> {
                         _needsMasterPassword.emit(true)
                         _masterPasswordInvalid.emit(true)
-                        masterPassword.postValue(null)
+                        masterPassword.value = null
                         preferencesManager.setMasterPassword(null)
                     }
                     else -> {
@@ -177,7 +212,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setMasterPassword(password: String, save: Boolean = false) {
         openSession(password)
-        masterPassword.postValue(password)
+        masterPassword.value = password
         viewModelScope.launch {
             _needsMasterPassword.emit(false)
             _masterPasswordInvalid.emit(false)

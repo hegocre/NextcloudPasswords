@@ -10,6 +10,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
@@ -88,10 +91,14 @@ class MainActivity : FragmentActivity() {
             } else null
 
 
-        passwordsViewModel.clientDeauthorized.observe(this) { deauthorized ->
-            if (deauthorized) {
-                Toast.makeText(this, R.string.client_deauthorized_toast, Toast.LENGTH_LONG).show()
-                logOut()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                passwordsViewModel.clientDeauthorized.collect { deauthorized ->
+                    if (deauthorized) {
+                        Toast.makeText(this@MainActivity, R.string.client_deauthorized_toast, Toast.LENGTH_LONG).show()
+                        logOut()
+                    }
+                }
             }
         }
 

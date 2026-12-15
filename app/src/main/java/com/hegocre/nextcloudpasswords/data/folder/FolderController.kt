@@ -1,11 +1,11 @@
 package com.hegocre.nextcloudpasswords.data.folder
 
 import android.content.Context
-import androidx.lifecycle.LiveData
 import com.hegocre.nextcloudpasswords.api.ApiController
 import com.hegocre.nextcloudpasswords.databases.AppDatabase
 import com.hegocre.nextcloudpasswords.utils.Result
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
 /**
@@ -41,7 +41,7 @@ class FolderController private constructor(context: Context) {
         }
     }
 
-    fun getFolders(): LiveData<List<Folder>> =
+    fun getFolders(): Flow<List<Folder>> =
         folderDatabase.folderDao.fetchAllFolders()
 
     companion object {

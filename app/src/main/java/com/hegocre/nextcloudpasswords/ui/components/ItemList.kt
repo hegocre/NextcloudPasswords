@@ -83,11 +83,6 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.milliseconds
 
-data class ListDecryptionState<T>(
-    val decryptedList: List<T>? = null,
-    val isLoading: Boolean = false
-)
-
 /**
  * Counts the visible (not hidden, not trashed) passwords per folder id, so a
  * folder row can show how many passwords it directly contains. Counts direct
@@ -101,8 +96,8 @@ fun folderPasswordCounts(passwords: List<Password>): Map<String, Int> =
 
 @Composable
 fun MixedLazyColumn(
-    passwords: List<Password>? = null,
-    folders: List<Folder>? = null,
+    passwords: List<Password> = listOf(),
+    folders: List<Folder> = listOf(),
     onPasswordClick: ((Password) -> Unit)? = null,
     onPasswordLongClick: ((Password) -> Unit)? = null,
     onFolderClick: ((Folder) -> Unit)? = null,
@@ -114,7 +109,7 @@ fun MixedLazyColumn(
     val shouldShowIcon by PreferencesManager.getInstance(context).getShowIcons()
         .collectAsState(initial = false, context = Dispatchers.IO)
     val listState = rememberLazyListState()
-    val knobRatio = (10f / ((passwords?.size ?: 0) + (folders?.size ?: 0))).coerceIn(0f, 1f)
+    val knobRatio = (10f / (passwords.size + folders.size)).coerceIn(0f, 1f)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -131,30 +126,26 @@ fun MixedLazyColumn(
         contentPadding = SegmentedListPadding,
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
     ) {
-        val folderCount = folders?.size ?: 0
-        val rowCount = folderCount + (passwords?.size ?: 0)
-        folders?.let {
-            itemsIndexed(items = it, key = { _, folder -> "folder_${folder.id}" }) { index, folder ->
-                FolderRow(
-                    folder = folder,
-                    passwordCount = folderPasswordCounts?.let { folderPasswordCounts[folder.id] ?: 0 },
-                    onFolderClick = onFolderClick,
-                    onFolderLongClick = onFolderLongClick,
-                    modifier = Modifier.clip(segmentedRowShape(index, rowCount))
-                )
-            }
+        val folderCount = folders.size
+        val rowCount = folderCount + (passwords.size)
+        itemsIndexed(items = folders, key = { _, folder -> "folder_${folder.id}" }) { index, folder ->
+            FolderRow(
+                folder = folder,
+                passwordCount = folderPasswordCounts?.let { folderPasswordCounts[folder.id] ?: 0 },
+                onFolderClick = onFolderClick,
+                onFolderLongClick = onFolderLongClick,
+                modifier = Modifier.clip(segmentedRowShape(index, rowCount))
+            )
         }
-        passwords?.let {
-            itemsIndexed(items = it, key = { _, password -> "password_${password.id}" }) { index, password ->
-                PasswordRow(
-                    password = password,
-                    shouldShowIcon = shouldShowIcon,
-                    onPasswordClick = onPasswordClick,
-                    onPasswordLongClick = onPasswordLongClick,
-                    getFaviconServiceRequest = getFaviconServiceRequest,
-                    modifier = Modifier.clip(segmentedRowShape(folderCount + index, rowCount))
-                )
-            }
+        itemsIndexed(items = passwords, key = { _, password -> "password_${password.id}" }) { index, password ->
+            PasswordRow(
+                password = password,
+                shouldShowIcon = shouldShowIcon,
+                onPasswordClick = onPasswordClick,
+                onPasswordLongClick = onPasswordLongClick,
+                getFaviconServiceRequest = getFaviconServiceRequest,
+                modifier = Modifier.clip(segmentedRowShape(folderCount + index, rowCount))
+            )
         }
         navigationBarSpace()
     }
@@ -163,7 +154,7 @@ fun MixedLazyColumn(
 @Composable
 fun OTPLazyColumn(
     updatePassword: (updatedPassword: UpdatedPassword, shouldEncrypt: Boolean, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
-    passwords: List<Password>? = null,
+    passwords: List<Password> = listOf(),
     onPasswordLongClick: ((Password) -> Unit)? = null,
     getFaviconServiceRequest: ((String) -> Pair<String, Server>)? = null,
 ) {
@@ -171,7 +162,7 @@ fun OTPLazyColumn(
     val shouldShowIcon by PreferencesManager.getInstance(context).getShowIcons()
         .collectAsState(initial = false, context = Dispatchers.IO)
     val listState = rememberLazyListState()
-    val knobRatio = (10f / (passwords?.size ?: 0)).coerceIn(0f, 1f)
+    val knobRatio = (10f / passwords.size).coerceIn(0f, 1f)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -188,17 +179,15 @@ fun OTPLazyColumn(
         contentPadding = SegmentedListPadding,
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
     ) {
-        passwords?.let {
-            itemsIndexed(items = it, key = { _, password -> password.id }) { index, password ->
-                PasswordOTPRow(
-                    password = password,
-                    shouldShowIcon = shouldShowIcon,
-                    onPasswordLongClick = onPasswordLongClick,
-                    getFaviconServiceRequest = getFaviconServiceRequest,
-                    updatePassword = updatePassword,
-                    modifier = Modifier.clip(segmentedRowShape(index, it.size))
-                )
-            }
+        itemsIndexed(items = passwords, key = { _, password -> password.id }) { index, password ->
+            PasswordOTPRow(
+                password = password,
+                shouldShowIcon = shouldShowIcon,
+                onPasswordLongClick = onPasswordLongClick,
+                getFaviconServiceRequest = getFaviconServiceRequest,
+                updatePassword = updatePassword,
+                modifier = Modifier.clip(segmentedRowShape(index, passwords.size))
+            )
         }
         navigationBarSpace()
     }
