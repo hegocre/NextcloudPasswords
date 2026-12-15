@@ -21,8 +21,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -57,7 +58,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,8 +93,7 @@ fun NCPSearchTopBar(
         rememberTopAppBarState()
     ),
     getAvatarServiceRequest: (() -> Pair<String, Server>),
-    searchQuery: String = "",
-    setSearchQuery: (String) -> Unit = {},
+    searchQueryState: TextFieldState = rememberTextFieldState(),
     autofillData: AutofillData? = null,
     onTrashedPasswordsClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
@@ -110,8 +109,7 @@ fun NCPSearchTopBar(
     ) {
         CollapsingOnScroll(scrollBehavior = scrollBehavior) {
             SearchPillAppBar(
-                searchQuery = searchQuery,
-                setSearchQuery = setSearchQuery,
+                searchQueryState = searchQueryState,
                 searchExpanded = searchExpanded,
                 onSearchClick = onSearchClick,
                 onSearchCloseClick = onSearchCloseClick,
@@ -161,8 +159,7 @@ fun searchPlaceholder(passwordCount: Int?, folderLabel: String? = null): String 
  */
 @Composable
 fun SearchPillAppBar(
-    searchQuery: String,
-    setSearchQuery: (String) -> Unit,
+    searchQueryState: TextFieldState,
     searchExpanded: Boolean,
     onSearchClick: () -> Unit,
     onSearchCloseClick: () -> Unit,
@@ -174,16 +171,6 @@ fun SearchPillAppBar(
     val searchBarState = rememberSearchBarState(
         initialValue = if (searchExpanded) SearchBarValue.Expanded else SearchBarValue.Collapsed
     )
-    val textFieldState = rememberTextFieldState(initialText = searchQuery)
-
-    LaunchedEffect(textFieldState) {
-        snapshotFlow { textFieldState.text.toString() }.collect { setSearchQuery(it) }
-    }
-    LaunchedEffect(searchQuery) {
-        if (textFieldState.text.toString() != searchQuery) {
-            textFieldState.setTextAndPlaceCursorAtEnd(searchQuery)
-        }
-    }
     LaunchedEffect(searchBarState.currentValue) {
         if (searchBarState.currentValue == SearchBarValue.Expanded) onSearchClick()
     }
@@ -213,7 +200,7 @@ fun SearchPillAppBar(
                 .padding(start = 16.dp, end = 8.dp)
         ) {
             SearchBarDefaults.InputField(
-                textFieldState = textFieldState,
+                textFieldState = searchQueryState,
                 searchBarState = searchBarState,
                 onSearch = { keyboardController?.hide() },
                 modifier = Modifier.fillMaxWidth(),
@@ -232,9 +219,9 @@ fun SearchPillAppBar(
                         Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
                     }
                 },
-                trailingIcon = if (searchQuery.isNotEmpty()) {
+                trailingIcon = if (searchQueryState.text.isNotEmpty()) {
                     {
-                        IconButton(onClick = { setSearchQuery("") }) {
+                        IconButton(onClick = { searchQueryState.clearText() }) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = stringResource(id = R.string.action_clear_search_query)
@@ -534,8 +521,7 @@ fun PopupAppMenu(
 fun SearchBarPreview() {
     NextcloudPasswordsTheme {
         SearchPillAppBar(
-            searchQuery = "Query",
-            setSearchQuery = {},
+            searchQueryState = rememberTextFieldState(),
             searchExpanded = true,
             onSearchClick = {},
             onSearchCloseClick = {}
