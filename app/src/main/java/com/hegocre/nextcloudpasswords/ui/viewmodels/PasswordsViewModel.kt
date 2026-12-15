@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.os.Build
 import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.application
 import androidx.lifecycle.viewModelScope
 import com.hegocre.nextcloudpasswords.api.ApiController
 import com.hegocre.nextcloudpasswords.api.Server
@@ -146,11 +147,13 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     var totalOTPPasswordCount = mutableStateOf<Int?>(null)
         private set
 
+    val screenOffReceiver: BroadcastReceiver
+
     init {
         val screenLockFilter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
         }
-        val screenOffReceiver = object : BroadcastReceiver() {
+        screenOffReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (context != null && intent != null) {
                     val action = intent.action
@@ -407,6 +410,6 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     override fun onCleared() {
-        apiController
+        application.unregisterReceiver(screenOffReceiver)
     }
 }
