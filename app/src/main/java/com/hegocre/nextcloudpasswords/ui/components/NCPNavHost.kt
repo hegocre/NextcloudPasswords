@@ -19,7 +19,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
@@ -90,18 +89,6 @@ fun NCPNavHost(
     val serverSettings by passwordsViewModel.serverSettings.collectAsState()
     val sessionOpen by passwordsViewModel.sessionOpen.collectAsState()
 
-    LaunchedEffect(passwords) {
-        passwordsViewModel.setTotalPasswordCount(
-            passwords.filter { !it.hidden && !it.trashed }.size
-        )
-        passwordsViewModel.setTotalFavoritePasswordCount(
-            passwords.filter { !it.hidden && !it.trashed && it.favorite }.size
-        )
-        passwordsViewModel.setOTPPasswordCount(
-            passwords.count { !it.hidden && !it.trashed && it.getOTP().first != null }
-        )
-    }
-
     val baseFolderName = stringResource(R.string.top_level_folder_name)
     val onPasswordClick: (Password) -> Unit = { password ->
         when (autofillData) {
@@ -156,7 +143,7 @@ fun NCPNavHost(
     val strictUrlMatching by PreferencesManager.getInstance(context).getUseStrictUrlMatching()
         .collectAsState(true, context = Dispatchers.IO)
 
-    val filteredPasswordList = remember(passwords, searchQuery, orderBy) {
+    val filteredPasswordList = remember(passwords, searchQuery, orderBy, searchByUsername, strictUrlMatching) {
         passwords.filter {
             !it.hidden && !it.trashed && (it.matches(searchQuery, strictUrlMatching)
                     || (searchByUsername && it.username.contains(searchQuery)))
@@ -203,10 +190,6 @@ fun NCPNavHost(
                 else -> sortedBy { it.label.lowercase() }
             }
         }
-    }
-
-    val folderPasswordCounts = remember(passwords) {
-        folderPasswordCounts(passwords)
     }
 
     NavHost(
@@ -364,9 +347,6 @@ fun NCPNavHost(
                         searchVisibility = searchVisibility,
                         closeSearch = closeSearch
                     ) {
-                        LaunchedEffect(folderPasswordCounts) {
-                            passwordsViewModel.setVisibleFolderPasswordCount(folderPasswordCounts[FoldersApi.DEFAULT_FOLDER_UUID])
-                        }
                         val filteredPasswordsParentFolder = remember(filteredPasswordList) {
                             filteredPasswordList.filter {
                                 it.folder == FoldersApi.DEFAULT_FOLDER_UUID
@@ -382,10 +362,6 @@ fun NCPNavHost(
                                 FullScreenLoadingIndicator()
                             }
                             else -> {
-                                LaunchedEffect(Unit) {
-                                    passwordsViewModel.setVisibleFolder(null)
-                                }
-
                                 PullToRefreshBody(
                                     isRefreshing = isRefreshing,
                                     onRefresh = { passwordsViewModel.sync() },
@@ -396,6 +372,7 @@ fun NCPNavHost(
                                         else
                                             NoResultsText { navController.navigate(NCPScreen.Passwords.name) }
                                     } else {
+                                        val folderPasswordCounts = passwordsViewModel.passwordCounts.collectAsState().value.folderCounts
                                         MixedLazyColumn(
                                             passwords = filteredPasswordsParentFolder,
                                             folders = filteredFoldersParentFolder,
@@ -430,11 +407,6 @@ fun NCPNavHost(
                                 FullScreenLoadingIndicator()
                             }
                             else -> {
-
-                                LaunchedEffect(Unit) {
-                                    passwordsViewModel.setVisibleFolder(null)
-                                }
-
                                 PullToRefreshBody(
                                     isRefreshing = isRefreshing,
                                     onRefresh = { passwordsViewModel.sync() },
@@ -471,9 +443,6 @@ fun NCPNavHost(
                 ) { entry ->
                     val folderUuid =
                         entry.arguments?.getString("folder_uuid") ?: FoldersApi.DEFAULT_FOLDER_UUID
-                    LaunchedEffect(folderPasswordCounts) {
-                        passwordsViewModel.setVisibleFolderPasswordCount(folderPasswordCounts[folderUuid])
-                    }
                     val filteredPasswordsSelectedFolder = remember(filteredPasswordList) {
                         filteredPasswordList.filter {
                             it.folder == folderUuid
@@ -494,18 +463,6 @@ fun NCPNavHost(
                                 FullScreenLoadingIndicator()
                             }
                             else -> {
-                                DisposableEffect(folderUuid) {
-                                    if (folders.isNotEmpty()) {
-                                        passwordsViewModel.setVisibleFolder(
-                                            folders.firstOrNull { it.id == folderUuid })
-                                    }
-                                    onDispose {
-                                        if (passwordsViewModel.visibleFolder.value?.id == folderUuid) {
-                                            passwordsViewModel.setVisibleFolder(null)
-                                        }
-                                    }
-                                }
-
                                 PullToRefreshBody(
                                     isRefreshing = isRefreshing,
                                     onRefresh = { passwordsViewModel.sync() },
@@ -516,6 +473,7 @@ fun NCPNavHost(
                                         else
                                             NoResultsText { navController.navigate(NCPScreen.Passwords.name) }
                                     } else {
+                                        val folderPasswordCounts = passwordsViewModel.passwordCounts.collectAsState().value.folderCounts
                                         MixedLazyColumn(
                                             passwords = filteredPasswordsSelectedFolder,
                                             folders = filteredFoldersSelectedFolder,
@@ -578,7 +536,7 @@ fun NCPNavHost(
                                 ) {
                                     EditablePasswordState(
                                         originalPassword = selectedPassword,
-                                        defaultFolder = passwordsViewModel.visibleFolder.value?.id
+                                        defaultFolder = navController.previousBackStackEntry?.arguments?.getString("folder_uuid")
                                             ?: FoldersApi.DEFAULT_FOLDER_UUID
                                     ).apply {
                                         when (autofillData) {
@@ -782,7 +740,7 @@ fun NCPNavHost(
                                 val editableFolderState =
                                     rememberEditableFolderState(
                                         folder = selectedFolder,
-                                        defaultParent = passwordsViewModel.visibleFolder.value?.id
+                                        defaultParent = navController.previousBackStackEntry?.arguments?.getString("folder_uuid")
                                             ?: FoldersApi.DEFAULT_FOLDER_UUID
                                     )
 

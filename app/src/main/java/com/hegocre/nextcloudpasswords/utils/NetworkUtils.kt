@@ -2,8 +2,23 @@ package com.hegocre.nextcloudpasswords.utils
 
 import java.net.Inet4Address
 import java.net.InetAddress
+import java.net.MalformedURLException
 import java.net.NetworkInterface
+import java.net.URL
 import java.nio.ByteBuffer
+
+/**
+ * Extracts the host domain name from a URL string, returning the original string
+ * if parsing fails or if the host is empty.
+ */
+fun extractDomain(url: String): String {
+    return try {
+        val host = URL(url).host
+        if (host.isNullOrEmpty()) url else host
+    } catch (_: MalformedURLException) {
+        url
+    }
+}
 
 fun InetAddress.isDeviceLocalAddress(): Boolean {
     if (!this.isSiteLocalAddress || this !is Inet4Address) return false

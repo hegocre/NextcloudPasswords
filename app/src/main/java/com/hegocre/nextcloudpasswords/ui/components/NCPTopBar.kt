@@ -144,13 +144,13 @@ fun NCPSearchTopBar(
 
 /**
  * The search field placeholder names the scope of the search and how many passwords it covers,
- * since the list has no title of its own. [folderLabel] is given for a folder other than the root.
+ * since the list has no title of its own. [label] is given for a folder other than the root.
  */
 @Composable
-fun searchPlaceholder(passwordCount: Int?, folderLabel: String? = null): String = when {
+fun searchPlaceholder(passwordCount: Int?, label: String? = null): String = when {
     passwordCount == null -> stringResource(R.string.action_search)
-    folderLabel == null -> stringResource(R.string.action_search_with_count, passwordCount)
-    else -> stringResource(R.string.action_search_in_folder_with_count, folderLabel, passwordCount)
+    label == null -> stringResource(R.string.action_search_with_count, passwordCount)
+    else -> stringResource(R.string.action_search_in_place_with_count, label, passwordCount)
 }
 
 /**
