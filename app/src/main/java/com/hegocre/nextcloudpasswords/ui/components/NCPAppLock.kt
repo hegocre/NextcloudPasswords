@@ -2,8 +2,10 @@ package com.hegocre.nextcloudpasswords.ui.components
 
 import android.content.res.Configuration
 import androidx.biometric.BiometricManager
-import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -42,8 +44,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -85,30 +89,39 @@ fun NCPAppLockWrapper(
         .collectAsState(null)
     val isLocked by appLockHelper.isLocked.collectAsState()
 
-    hasAppLock?.let {
-        Crossfade(targetState = it && isLocked, label = "locked") { locked ->
-            if (locked) {
+    hasAppLock?.let { hasAppLock ->
+        val shouldLock = hasAppLock && isLocked
+
+        Box (modifier = Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .graphicsLayer { alpha = if (shouldLock) 0f else 1f }
+                    .focusProperties { canFocus = !shouldLock }
+                    .pointerInput(shouldLock) {
+                        awaitPointerEventScope {
+                            while (true) {
+                                if (shouldLock) {
+                                    awaitPointerEvent().changes.forEach { it.consume() }
+                                } else {
+                                    awaitPointerEvent(PointerEventPass.Initial)
+                                    appLockHelper.disableLock()
+                                }
+                            }
+                        }
+                    }
+            ) {
+                content()
+            }
+
+            AnimatedVisibility(
+                visible = shouldLock,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
                 NextcloudPasswordsAppLock(
                     onCheckPasscode = appLockHelper::checkPasscode,
                     onCorrectPasscode = appLockHelper::disableLock
                 )
-            } else {
-                if (hasAppLock == false) {
-                    // Avoid asking for passcode just after setting it
-                    appLockHelper.disableLock()
-                }
-                Box(
-                    modifier = Modifier.pointerInput(Unit) {
-                        awaitPointerEventScope {
-                            while (true) {
-                                awaitPointerEvent(PointerEventPass.Initial)
-                                appLockHelper.disableLock()
-                            }
-                        }
-                    }
-                ) {
-                    content()
-                }
             }
         }
     }
