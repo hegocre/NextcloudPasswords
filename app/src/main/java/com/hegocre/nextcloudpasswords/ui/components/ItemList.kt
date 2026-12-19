@@ -83,17 +83,6 @@ import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.milliseconds
 
-/**
- * Counts the visible (not hidden, not trashed) passwords per folder id, so a
- * folder row can show how many passwords it directly contains. Counts direct
- * children only, matching the passwords shown when the folder is opened.
- */
-fun folderPasswordCounts(passwords: List<Password>): Map<String, Int> =
-    passwords.asSequence()
-        .filter { !it.hidden && !it.trashed }
-        .groupingBy { it.folder }
-        .eachCount()
-
 @Composable
 fun MixedLazyColumn(
     passwords: List<Password> = listOf(),

@@ -202,19 +202,30 @@ fun NextcloudPasswordsApp(
                     topBar = {
                         if (autofillData == null || autofillData is AutofillData.ChoosePwd) {
                             if (currentScreen != NCPScreen.PasswordEdit && currentScreen != NCPScreen.FolderEdit && currentScreen != NCPScreen.TrashedPasswords) {
+                                val passwordCounts by passwordsViewModel.passwordCounts.collectAsState()
+                                val currentFolderId = backstackEntry.value?.arguments?.getString("folder_uuid")
+                                    ?: FoldersApi.DEFAULT_FOLDER_UUID
+                                val folders by passwordsViewModel.folders.collectAsState()
+                                val currentFolder = remember(currentFolderId, folders.decryptedList) {
+                                    folders.decryptedList.find { it.id == currentFolderId }
+                                }
                                 NCPSearchTopBar(
                                     username = server.username,
                                     serverAddress = server.url,
                                     searchPlaceholder = when (currentScreen) {
-                                        NCPScreen.Passwords -> searchPlaceholder(passwordsViewModel.totalPasswordCount.value)
-                                        NCPScreen.Favorites -> searchPlaceholder(passwordsViewModel.totalFavoritePasswordCount.value)
-                                        NCPScreen.Folders -> searchPlaceholder(
-                                            passwordCount = passwordsViewModel.visibleFolderPasswordCount.value,
-                                            folderLabel = passwordsViewModel.visibleFolder.value
-                                                ?.takeIf { it.id != FoldersApi.DEFAULT_FOLDER_UUID }
-                                                ?.label
+                                        NCPScreen.Passwords -> searchPlaceholder(
+                                            passwordCount = passwordCounts.total ?: 0
                                         )
-                                        NCPScreen.OTP -> searchPlaceholder(passwordsViewModel.totalOTPPasswordCount.value)
+                                        NCPScreen.Favorites -> searchPlaceholder(
+                                            passwordCount = passwordCounts.favorites ?: 0,
+                                            label = stringResource(NCPScreen.Favorites.title)
+                                        )
+                                        NCPScreen.Folders -> searchPlaceholder(
+                                            passwordCount = passwordCounts.folderCounts?.get(currentFolderId) ?: 0,
+                                            label = currentFolder?.takeIf { it.id != FoldersApi.DEFAULT_FOLDER_UUID }
+                                                ?.label ?: stringResource(NCPScreen.Folders.title)
+                                        )
+                                        NCPScreen.OTP -> searchPlaceholder(passwordCounts.otp)
                                     },
                                     getAvatarServiceRequest = passwordsViewModel::getAvatarServiceRequest,
                                     searchQueryState = searchQueryState,

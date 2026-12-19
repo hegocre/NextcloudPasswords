@@ -33,6 +33,7 @@ import com.hegocre.nextcloudpasswords.utils.AppLockHelper
 import com.hegocre.nextcloudpasswords.utils.ListDecryptionState
 import com.hegocre.nextcloudpasswords.utils.OkHttpRequest
 import com.hegocre.nextcloudpasswords.utils.PreferencesManager
+import com.hegocre.nextcloudpasswords.utils.extractDomain
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -42,11 +43,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.net.MalformedURLException
-import java.net.URL
 
 class PasswordsViewModel(application: Application) : AndroidViewModel(application) {
     private val preferencesManager = PreferencesManager.getInstance(application)
@@ -115,6 +115,20 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         initialValue = ListDecryptionState(isLoading = true)
     )
 
+    data class PasswordCounts(
+        val total: Int? = null,
+        val favorites: Int? = null,
+        val otp: Int? = null,
+        val folderCounts: Map<String, Int>? = null,
+    )
+
+    val passwordCounts: StateFlow<PasswordCounts> = passwords
+        .map { state ->
+            if (state.isLoading) PasswordCounts()
+            else calculatePasswordCounts(state.decryptedList)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PasswordCounts())
+
     val folders: StateFlow<ListDecryptionState<Folder>> = combine(
         FolderController.getInstance(getApplication()).getFolders(),
         csEv1Keychain
@@ -134,17 +148,6 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     )
 
     var visiblePassword = mutableStateOf<Pair<Password, List<String>>?>(null)
-        private set
-    var visibleFolder = mutableStateOf<Folder?>(null)
-        private set
-
-    var totalPasswordCount = mutableStateOf<Int?>(null)
-        private set
-    var totalFavoritePasswordCount = mutableStateOf<Int?>(null)
-        private set
-    var visibleFolderPasswordCount = mutableStateOf<Int?>(null)
-        private set
-    var totalOTPPasswordCount = mutableStateOf<Int?>(null)
         private set
 
     val screenOffReceiver: BroadcastReceiver
@@ -248,26 +251,6 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun clearVisiblePassword() {
         visiblePassword.value = null
-    }
-
-    fun setVisibleFolder(folder: Folder?) {
-        visibleFolder.value = folder
-    }
-
-    fun setTotalPasswordCount(count: Int?) {
-        totalPasswordCount.value = count
-    }
-
-    fun setTotalFavoritePasswordCount(count: Int?) {
-        totalFavoritePasswordCount.value = count
-    }
-
-    fun setVisibleFolderPasswordCount(count: Int?) {
-        visibleFolderPasswordCount.value = count
-    }
-
-    fun setOTPPasswordCount(count: Int?) {
-        totalOTPPasswordCount.value = count
     }
 
     fun createPassword(newPassword: NewPassword): Deferred<Boolean> {
@@ -374,11 +357,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun getFaviconServiceRequest(url: String): Pair<String, Server> {
-        val domain = try {
-            URL(url).host
-        } catch (_: MalformedURLException) {
-            url
-        }
+        val domain = extractDomain(url)
         return apiController.getFaviconServiceRequest(domain)
     }
 
@@ -411,5 +390,20 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
 
     override fun onCleared() {
         application.unregisterReceiver(screenOffReceiver)
+    }
+
+    companion object {
+        fun calculatePasswordCounts(passwords: List<Password>): PasswordCounts {
+            val visible = passwords.asSequence()
+                .filter { !it.hidden && !it.trashed }
+
+            val list = visible.toList()
+            return PasswordCounts(
+                total = list.size,
+                favorites = list.count { it.favorite },
+                otp = list.count { it.getOTP().first != null },
+                folderCounts = list.groupingBy { it.folder }.eachCount(),
+            )
+        }
     }
 }
