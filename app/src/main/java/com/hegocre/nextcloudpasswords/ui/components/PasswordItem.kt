@@ -3,10 +3,22 @@ package com.hegocre.nextcloudpasswords.ui.components
 import android.content.ActivityNotFoundException
 import android.webkit.URLUtil
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -30,20 +42,27 @@ import androidx.compose.material.icons.twotone.Password
 import androidx.compose.material.icons.twotone.Shield
 import androidx.compose.material.icons.twotone.Timelapse
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment.Companion.CenterVertically
@@ -62,20 +81,195 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.navigation.NavHostController
 import com.hegocre.nextcloudpasswords.R
+import com.hegocre.nextcloudpasswords.api.encryption.CSEv1Keychain
 import com.hegocre.nextcloudpasswords.data.password.CustomField
+import com.hegocre.nextcloudpasswords.data.password.DeletedPassword
 import com.hegocre.nextcloudpasswords.data.password.Password
 import com.hegocre.nextcloudpasswords.data.password.UpdatedPassword
+import com.hegocre.nextcloudpasswords.ui.NCPScreen
 import com.hegocre.nextcloudpasswords.ui.components.markdown.MDDocument
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.ui.theme.favoriteColor
+import com.hegocre.nextcloudpasswords.ui.viewmodels.PasswordsViewModel
 import com.hegocre.nextcloudpasswords.utils.OTP
 import com.hegocre.nextcloudpasswords.utils.copyToClipboard
 import com.hegocre.nextcloudpasswords.utils.formatOtp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import org.commonmark.node.Document
 import org.commonmark.parser.Parser
+import kotlin.time.Duration.Companion.milliseconds
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PasswordDetailsHost(
+    passwordsViewModel: PasswordsViewModel,
+    keychain: CSEv1Keychain?,
+    sessionOpen: Boolean,
+    navController: NavHostController,
+    currentScreen: NCPScreen,
+    showPasswordDetails: MutableState<Boolean>,
+    onDismiss: () -> Unit,
+    modalSheetState: SheetState
+) {
+    val passwordsDecryptionState by passwordsViewModel.passwords.collectAsState()
+    if (passwordsDecryptionState.isLoading) return
+    val passwords = passwordsDecryptionState.decryptedList
+    val visiblePassword by passwordsViewModel.visiblePassword
+
+    val detailsPlacement = passwordDetailsPlacement(
+        windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass,
+        currentScreen = currentScreen,
+        detailsOpen = showPasswordDetails.value,
+        hasVisiblePassword = visiblePassword != null,
+    )
+
+    val coroutineScope = rememberCoroutineScope()
+
+    BackHandler(enabled = detailsPlacement == PasswordDetailsPlacement.SidePane) {
+        onDismiss()
+    }
+
+    AnimatedVisibility(
+        visible = detailsPlacement == PasswordDetailsPlacement.SidePane,
+        enter = expandHorizontally() + fadeIn(),
+        exit = shrinkHorizontally() + fadeOut()
+    ) {
+        PasswordDetailPane(onClose = onDismiss) { contentModifier ->
+            PasswordDetailsContent(
+                passwordsViewModel = passwordsViewModel,
+                passwords = passwords,
+                keychain = keychain,
+                sessionOpen = sessionOpen,
+                navController = navController,
+                visiblePassword = visiblePassword,
+                onDismiss = onDismiss,
+                modifier = contentModifier
+            )
+        }
+    }
+
+    if (detailsPlacement == PasswordDetailsPlacement.BottomSheet) {
+        ModalBottomSheet(
+            onDismissRequest = onDismiss,
+            contentWindowInsets = { WindowInsets.navigationBars },
+            sheetState = modalSheetState
+        ) {
+            PasswordDetailsContent(
+                passwordsViewModel = passwordsViewModel,
+                passwords = passwords,
+                keychain = keychain,
+                sessionOpen = sessionOpen,
+                navController = navController,
+                visiblePassword = visiblePassword,
+                onDismiss = {
+                    coroutineScope.launch {
+                        modalSheetState.hide()
+                    }.invokeOnCompletion {
+                        if (!modalSheetState.isVisible) {
+                            onDismiss()
+                        }
+                    }
+                },
+                modifier = Modifier.padding(bottom = 16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+fun PasswordDetailsContent(
+    passwordsViewModel: PasswordsViewModel,
+    passwords: List<Password>,
+    keychain: CSEv1Keychain?,
+    sessionOpen: Boolean,
+    navController: NavHostController,
+    visiblePassword: Pair<Password, List<String>>?,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+
+    val currentPasswordInfo = visiblePassword?.let { visible ->
+        val updatedPassword = remember (passwords, visiblePassword) {
+            passwords.find { it.id == visible.first.id }
+        }
+        if (updatedPassword != null) {
+            Pair(
+                // Update the revision, so that multiple HOTP counter updates work
+                visible.first.copy(
+                    revision = updatedPassword.revision,
+                    updated = updatedPassword.updated,
+                ),
+                visible.second
+            )
+        } else visible
+    }
+    val deletePasswordErrorText = stringResource(R.string.error_could_not_delete_password)
+    val restorePasswordErrorText = stringResource(R.string.error_could_not_restore_password)
+
+    // The details remember state per password, so a pane reused for another one must start fresh
+    key(currentPasswordInfo?.first?.id) {
+        PasswordItem(
+            passwordInfo = currentPasswordInfo,
+            onEditPassword = if (sessionOpen) {
+                {
+                    onDismiss()
+                    navController.navigate("${NCPScreen.PasswordEdit.name}/${visiblePassword?.first?.id ?: "none"}")
+                }
+            } else null,
+            onDeletePassword = if (sessionOpen) {
+                visiblePassword?.first?.let {
+                    {
+                        onDismiss()
+                        coroutineScope.launch {
+                            if (!passwordsViewModel.deletePassword(
+                                    DeletedPassword(it.id, it.revision)
+                                ).await()) {
+                                Toast.makeText(context, deletePasswordErrorText, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }
+            } else null,
+            onRestorePassword = if (sessionOpen) {
+                visiblePassword?.first?.let {
+                    {
+                        onDismiss()
+                        coroutineScope.launch {
+                            if (!passwordsViewModel.restorePassword(
+                                    DeletedPassword(it.id, it.revision)
+                                ).await()) {
+                                Toast.makeText(context, restorePasswordErrorText, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }
+            } else null,
+            updatePassword = { updatedPassword, shouldEncrypt, onSuccess, onFailure ->
+                coroutineScope.launch {
+                    val updatedPwd = updatedPassword.let {
+                        if (shouldEncrypt && keychain != null) {
+                            it.encrypt(keychain.current, keychain)
+                        } else it
+                    }
+
+                    if (passwordsViewModel.updatePassword(updatedPwd).await()) {
+                        onSuccess()
+                    } else {
+                        onFailure()
+                    }
+                }
+
+            },
+            modifier = modifier
+        )
+    }
+}
 
 @Composable
 fun PasswordItem(
@@ -128,8 +322,8 @@ fun PasswordItemContent(
         }
     }
 
-    val customFields by remember {
-        derivedStateOf {
+    val customFields by remember(password.customFields) {
+        mutableStateOf(
             try {
                 if (password.customFields.isNotBlank()) {
                     Json.decodeFromString<List<CustomField>>(password.customFields)
@@ -139,7 +333,7 @@ fun PasswordItemContent(
             } catch (_: Exception) {
                 listOf()
             }
-        }
+        )
     }
 
     var showRestorePasswordDialog by rememberSaveable { mutableStateOf(false) }
@@ -314,7 +508,7 @@ fun PasswordItemContent(
                 )
             }
 
-            val customFieldOtp by derivedStateOf { customFields.find { it.label == OTP.CUSTOM_FIELD_LABEL } }
+            val customFieldOtp = customFields.find { it.label == OTP.CUSTOM_FIELD_LABEL }
             customFieldOtp?.let { otpField ->
                 item(key = "${password.id}_otp") {
                     var otp by remember(otpField) {
@@ -332,7 +526,7 @@ fun PasswordItemContent(
                             mutableStateOf(runCatching { otpNotNull.getCurrent() }.getOrElse { Pair(null, null) })
                         }
                         currentOtp.first?.let { code ->
-                            var progress by remember { mutableStateOf<Float?>(null) }
+                            val progress = remember { Animatable(0f) }
                             var waitingForNewRevision by remember(password.id) { mutableStateOf(false) }
                             var initialRevision by remember(password.id) { mutableStateOf(password.revision) }
 
@@ -413,10 +607,27 @@ fun PasswordItemContent(
                             currentOtp.second?.let { endTimeInMillis ->
                                 if (otpNotNull.type == OTP.Companion.Type.TOTP) {
                                     LaunchedEffect(endTimeInMillis) {
-                                        while (System.currentTimeMillis() < endTimeInMillis) {
-                                            val remaining = endTimeInMillis - System.currentTimeMillis()
-                                            progress = (remaining.toFloat() / (otpNotNull.period.toFloat() * 1000f))
-                                            delay(timeMillis = 50L)
+                                        val totalMillis = otpNotNull.period * 1000f
+                                        val remaining = endTimeInMillis - System.currentTimeMillis()
+
+                                        if (remaining > 0L && totalMillis > 0f) {
+                                            progress.snapTo((remaining / totalMillis).coerceIn(0f, 1f))
+                                            progress.animateTo(
+                                                targetValue = 0f,
+                                                animationSpec = tween(
+                                                    durationMillis = remaining.toInt(),
+                                                    easing = LinearEasing
+                                                )
+                                            )
+                                        } else {
+                                            progress.snapTo(0f)
+                                        }
+                                    }
+
+                                    LaunchedEffect(endTimeInMillis) {
+                                        val remaining = endTimeInMillis - System.currentTimeMillis()
+                                        if (remaining > 0L) {
+                                            delay(remaining.milliseconds)
                                         }
                                         currentOtp = otpNotNull.getCurrent()
                                     }
@@ -484,7 +695,7 @@ fun PasswordItemContent(
                 }
             }
 
-            val customFieldsNoOtp by derivedStateOf { customFields.filterNot { it.label == OTP.CUSTOM_FIELD_LABEL } }
+            val customFieldsNoOtp = customFields.filterNot { it.label == OTP.CUSTOM_FIELD_LABEL }
             if (customFieldsNoOtp.isNotEmpty()) {
                 itemsIndexed(
                     items = customFieldsNoOtp,
@@ -698,7 +909,7 @@ fun PasswordTextField(
 fun PasswordOtpField(
     otp: String,
     label: String,
-    progress: Float?,
+    progress: Animatable<Float, AnimationVector1D>?,
     onGenerateNext: (() -> Unit)?,
     modifier: Modifier = Modifier,
     isSyncing: Boolean = false,
@@ -755,7 +966,7 @@ fun PasswordOtpField(
 
                 progress?.let {
                     CircularProgressIndicator(
-                        progress = { it },
+                        progress = { it.value },
                         modifier = Modifier
                             .scale(scaleX = -1f, scaleY = 1f)
                             .align(CenterVertically)

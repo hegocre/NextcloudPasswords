@@ -89,3 +89,8 @@ fun String.sha1Hash(): String {
     }
     return sb.toString()
 }
+
+data class ListDecryptionState<T>(
+    val decryptedList: List<T> = listOf(),
+    val isLoading: Boolean = true
+)

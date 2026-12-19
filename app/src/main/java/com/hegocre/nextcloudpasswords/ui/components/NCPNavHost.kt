@@ -19,11 +19,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.livedata.observeAsState
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
@@ -51,12 +48,9 @@ import com.hegocre.nextcloudpasswords.data.password.DeletedPassword
 import com.hegocre.nextcloudpasswords.data.password.NewPassword
 import com.hegocre.nextcloudpasswords.data.password.Password
 import com.hegocre.nextcloudpasswords.data.password.UpdatedPassword
-import com.hegocre.nextcloudpasswords.data.serversettings.ServerSettings
 import com.hegocre.nextcloudpasswords.ui.NCPScreen
 import com.hegocre.nextcloudpasswords.ui.viewmodels.PasswordsViewModel
 import com.hegocre.nextcloudpasswords.utils.PreferencesManager
-import com.hegocre.nextcloudpasswords.utils.decryptFolders
-import com.hegocre.nextcloudpasswords.utils.decryptPasswords
 import com.hegocre.nextcloudpasswords.utils.encryptValue
 import com.hegocre.nextcloudpasswords.utils.sha1Hash
 import com.hegocre.nextcloudpasswords.utils.AutofillData
@@ -85,42 +79,15 @@ fun NCPNavHost(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
-    val passwords by passwordsViewModel.passwords.observeAsState()
-    val folders by passwordsViewModel.folders.observeAsState()
-    val keychain by passwordsViewModel.csEv1Keychain.observeAsState()
+    val passwordsDecryptionState by passwordsViewModel.passwords.collectAsState()
+    val passwords = passwordsDecryptionState.decryptedList
+    val foldersDecryptionState by passwordsViewModel.folders.collectAsState()
+    val folders = foldersDecryptionState.decryptedList
+    val keychain by passwordsViewModel.csEv1Keychain.collectAsState()
     val isRefreshing by passwordsViewModel.isRefreshing.collectAsState()
     val isUpdating by passwordsViewModel.isUpdating.collectAsState()
-    val serverSettings by passwordsViewModel.serverSettings.observeAsState(initial = ServerSettings())
+    val serverSettings by passwordsViewModel.serverSettings.collectAsState()
     val sessionOpen by passwordsViewModel.sessionOpen.collectAsState()
-
-    LaunchedEffect(passwords) {
-        passwordsViewModel.setTotalPasswordCount(passwords?.filter { !it.hidden && !it.trashed }?.size)
-        passwordsViewModel.setTotalFavoritePasswordCount(passwords?.filter { !it.hidden && !it.trashed && it.favorite }?.size)
-    }
-
-    val passwordsDecryptionState by produceState(
-        initialValue = ListDecryptionState(isLoading = true),
-        key1 = passwords, key2 = keychain
-    ) {
-        value = passwords?.let {
-            ListDecryptionState(decryptedList = it.decryptPasswords(keychain))
-        } ?: ListDecryptionState(isLoading = true)
-    }
-
-    LaunchedEffect(passwordsDecryptionState) {
-        passwordsViewModel.setOTPPasswordCount(
-            passwordsDecryptionState.decryptedList?.count { !it.hidden && !it.trashed && it.getOTP().first != null }
-        )
-    }
-
-    val foldersDecryptionState by produceState(
-        initialValue = ListDecryptionState(isLoading = true),
-        key1 = folders, key2 = keychain
-    ) {
-        value = folders?.let {
-            ListDecryptionState(decryptedList = it.decryptFolders(keychain))
-        } ?: ListDecryptionState(isLoading = true)
-    }
 
     val baseFolderName = stringResource(R.string.top_level_folder_name)
     val onPasswordClick: (Password) -> Unit = { password ->
@@ -145,7 +112,7 @@ fun NCPNavHost(
                 var nextFolderUuid = password.folder
                 while (nextFolderUuid != FoldersApi.DEFAULT_FOLDER_UUID) {
                     val nextFolder =
-                        foldersDecryptionState.decryptedList?.find { it.id == nextFolderUuid }
+                        folders.find { it.id == nextFolderUuid }
                     nextFolder?.label?.let {
                         folderPath.add(it)
                     }
@@ -176,11 +143,11 @@ fun NCPNavHost(
     val strictUrlMatching by PreferencesManager.getInstance(context).getUseStrictUrlMatching()
         .collectAsState(true, context = Dispatchers.IO)
 
-    val filteredPasswordList = remember(passwordsDecryptionState.decryptedList, searchQuery, orderBy) {
-        passwordsDecryptionState.decryptedList?.filter {
+    val filteredPasswordList = remember(passwords, searchQuery, orderBy, searchByUsername, strictUrlMatching) {
+        passwords.filter {
             !it.hidden && !it.trashed && (it.matches(searchQuery, strictUrlMatching)
                     || (searchByUsername && it.username.contains(searchQuery)))
-        }?.run {
+        }.run {
             return@run when (orderBy) {
                 PreferencesManager.ORDER_BY_TITLE_DESCENDING -> sortedByDescending { it.label.lowercase() }
                 PreferencesManager.ORDER_BY_DATE_ASCENDING -> sortedBy { it.edited }
@@ -190,10 +157,10 @@ fun NCPNavHost(
         }
     }
 
-    val trashedPasswordList = remember(passwordsDecryptionState.decryptedList, orderBy) {
-        passwordsDecryptionState.decryptedList?.filter {
+    val trashedPasswordList = remember(passwords, orderBy) {
+        passwords.filter {
             !it.hidden && it.trashed
-        }?.run {
+        }.run {
             return@run when (orderBy) {
                 PreferencesManager.ORDER_BY_TITLE_DESCENDING -> sortedByDescending { it.label.lowercase() }
                 PreferencesManager.ORDER_BY_DATE_ASCENDING -> sortedBy { it.edited }
@@ -204,18 +171,18 @@ fun NCPNavHost(
     }
 
     val filteredFavoritePasswords = remember(filteredPasswordList) {
-        filteredPasswordList?.filter { it.favorite }
+        filteredPasswordList.filter { it.favorite }
     }
 
     val filteredOtpPasswords = remember(filteredPasswordList) {
-        filteredPasswordList?.filter { it.getOTP().first != null }
-            ?.sortedBy { "${it.label.lowercase()}${it.username.lowercase()}" }
+        filteredPasswordList.filter { it.getOTP().first != null }
+            .sortedBy { "${it.label.lowercase()}${it.username.lowercase()}" }
     }
 
-    val filteredFolderList = remember(foldersDecryptionState.decryptedList, searchQuery, orderBy) {
-        foldersDecryptionState.decryptedList?.filter {
+    val filteredFolderList = remember(folders, searchQuery, orderBy) {
+        folders.filter {
             !it.hidden && !it.trashed && it.label.lowercase().contains(searchQuery.lowercase())
-        }?.run {
+        }.run {
             return@run when (orderBy) {
                 PreferencesManager.ORDER_BY_TITLE_DESCENDING -> sortedByDescending { it.label.lowercase() }
                 PreferencesManager.ORDER_BY_DATE_ASCENDING -> sortedBy { it.edited }
@@ -223,10 +190,6 @@ fun NCPNavHost(
                 else -> sortedBy { it.label.lowercase() }
             }
         }
-    }
-
-    val folderPasswordCounts = remember(passwordsDecryptionState.decryptedList) {
-        folderPasswordCounts(passwordsDecryptionState.decryptedList ?: emptyList())
     }
 
     NavHost(
@@ -250,28 +213,33 @@ fun NCPNavHost(
                             passwordsDecryptionState.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
-                            !passwordsDecryptionState.isLoading && passwordsDecryptionState.decryptedList != null -> {
+                            else -> {
                                 PullToRefreshBody(
                                     isRefreshing = isRefreshing,
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
-                                    if (filteredPasswordList.isNullOrEmpty()) {
+                                    if (filteredPasswordList.isEmpty()) {
                                         if (searchQuery.isBlank()) NoContentText() else NoResultsText()
                                     } else if (replyAutofill != null) {
                                         // Reply to the autofill right away without showing any UI
                                         filteredPasswordList
                                             .firstOrNull { it.id == autofillData.id }
                                             ?.let {
-                                                if (PreferencesManager.getInstance(context).getCopyOTPOnAutofill()) {
+                                                if (PreferencesManager.getInstance(context)
+                                                        .getCopyOTPOnAutofill()
+                                                ) {
                                                     val otp = it.getOTP()
                                                     if (otp.second != null) {
                                                         otp.first?.let { otpCode ->
-                                                            context.copyToClipboard(otpCode, isSensitive = true)
+                                                            context.copyToClipboard(
+                                                                otpCode,
+                                                                isSensitive = true
+                                                            )
                                                         }
                                                     }
                                                 }
                                                 replyAutofill(it.label, it.username, it.password)
-                                            } 
+                                            }
                                             ?: NoContentText()
                                     } else {
                                         NoContentText() // autofill not supported
@@ -293,15 +261,15 @@ fun NCPNavHost(
                             passwordsDecryptionState.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
-                            !passwordsDecryptionState.isLoading && passwordsDecryptionState.decryptedList != null -> {
+                            else -> {
                                 PullToRefreshBody(
                                     isRefreshing = isRefreshing,
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
-                                    if (filteredPasswordList.isNullOrEmpty()) {
-                                        if (sessionOpen && autofillData != null && autofillData.isSave()) {
-                                            var hasNavigated by rememberSaveable { mutableStateOf(false) }
-                                            if (!hasNavigated) {
+                                    if (filteredPasswordList.isEmpty()) {
+                                        var hasNavigated by rememberSaveable { mutableStateOf(false) }
+                                        if (!hasNavigated && sessionOpen && autofillData != null && autofillData.isSave()) {
+                                            LaunchedEffect(Unit) {
                                                 hasNavigated = true
                                                 navController.navigate("${NCPScreen.PasswordEdit.name}/")
                                             }
@@ -311,8 +279,14 @@ fun NCPNavHost(
                                     } else {
                                         var hasShownToast by rememberSaveable { mutableStateOf(false) }
                                         if (!hasShownToast && autofillData?.isSave() == true) {
-                                            hasShownToast = true
-                                            Toast.makeText(context, R.string.select_password_to_update_toast, Toast.LENGTH_LONG).show()
+                                            LaunchedEffect(Unit) {
+                                                hasShownToast = true
+                                                Toast.makeText(
+                                                    context,
+                                                    R.string.select_password_to_update_toast,
+                                                    Toast.LENGTH_LONG
+                                                ).show()
+                                            }
                                         }
                                         MixedLazyColumn(
                                             passwords = filteredPasswordList,
@@ -321,7 +295,7 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()) && it.editable)
                                                     navController.navigate("${NCPScreen.PasswordEdit.name}/${it.id}")
                                             },
-                                            getPainterForUrl = { passwordsViewModel.getPainterForUrl(url = it) }
+                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
                                         )
                                     }
                                 }
@@ -340,12 +314,12 @@ fun NCPNavHost(
                             passwordsDecryptionState.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
-                            passwordsDecryptionState.decryptedList != null -> {
+                            else -> {
                                 PullToRefreshBody(
                                     isRefreshing = isRefreshing,
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
-                                    if (filteredFavoritePasswords?.isEmpty() == true) {
+                                    if (filteredFavoritePasswords.isEmpty()) {
                                         if (searchQuery.isBlank())
                                             NoContentText()
                                         else
@@ -358,7 +332,7 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()) && it.editable)
                                                     navController.navigate("${NCPScreen.PasswordEdit.name}/${it.id}")
                                             },
-                                            getPainterForUrl = { passwordsViewModel.getPainterForUrl(url = it) }
+                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
                                         )
                                     }
                                 }
@@ -373,16 +347,13 @@ fun NCPNavHost(
                         searchVisibility = searchVisibility,
                         closeSearch = closeSearch
                     ) {
-                        LaunchedEffect(folderPasswordCounts) {
-                            passwordsViewModel.setVisibleFolderPasswordCount(folderPasswordCounts[FoldersApi.DEFAULT_FOLDER_UUID])
-                        }
                         val filteredPasswordsParentFolder = remember(filteredPasswordList) {
-                            filteredPasswordList?.filter {
+                            filteredPasswordList.filter {
                                 it.folder == FoldersApi.DEFAULT_FOLDER_UUID
                             }
                         }
                         val filteredFoldersParentFolder = remember(filteredFolderList) {
-                            filteredFolderList?.filter {
+                            filteredFolderList.filter {
                                 it.parent == FoldersApi.DEFAULT_FOLDER_UUID
                             }
                         }
@@ -390,25 +361,18 @@ fun NCPNavHost(
                             foldersDecryptionState.isLoading || passwordsDecryptionState.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
-                            foldersDecryptionState.decryptedList != null
-                                    && passwordsDecryptionState.decryptedList != null -> {
-
-                                LaunchedEffect(Unit) {
-                                    passwordsViewModel.setVisibleFolder(null)
-                                }
-
+                            else -> {
                                 PullToRefreshBody(
                                     isRefreshing = isRefreshing,
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
-                                    if (filteredFoldersParentFolder?.isEmpty() == true
-                                        && filteredPasswordsParentFolder?.isEmpty() == true
-                                    ) {
+                                    if (filteredFoldersParentFolder.isEmpty() && filteredPasswordsParentFolder.isEmpty()) {
                                         if (searchQuery.isBlank())
                                             NoContentText()
                                         else
                                             NoResultsText { navController.navigate(NCPScreen.Passwords.name) }
                                     } else {
+                                        val folderPasswordCounts = passwordsViewModel.passwordCounts.collectAsState().value.folderCounts
                                         MixedLazyColumn(
                                             passwords = filteredPasswordsParentFolder,
                                             folders = filteredFoldersParentFolder,
@@ -423,7 +387,7 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()))
                                                     navController.navigate("${NCPScreen.FolderEdit.name}/${it.id}")
                                             },
-                                            getPainterForUrl = { passwordsViewModel.getPainterForUrl(url = it) }
+                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
                                         )
                                     }
                                 }
@@ -442,17 +406,12 @@ fun NCPNavHost(
                             passwordsDecryptionState.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
-                            passwordsDecryptionState.decryptedList != null -> {
-
-                                LaunchedEffect(Unit) {
-                                    passwordsViewModel.setVisibleFolder(null)
-                                }
-
+                            else -> {
                                 PullToRefreshBody(
                                     isRefreshing = isRefreshing,
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
-                                    if (filteredOtpPasswords?.isEmpty() == true) {
+                                    if (filteredOtpPasswords.isEmpty()) {
                                         if (searchQuery.isBlank())
                                             NoContentText()
                                         else
@@ -464,7 +423,7 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()) && it.editable)
                                                     navController.navigate("${NCPScreen.PasswordEdit.name}/${it.id}")
                                             },
-                                            getPainterForUrl = { passwordsViewModel.getPainterForUrl(url = it) },
+                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
                                             updatePassword = updatePassword
                                         )
                                     }
@@ -484,16 +443,13 @@ fun NCPNavHost(
                 ) { entry ->
                     val folderUuid =
                         entry.arguments?.getString("folder_uuid") ?: FoldersApi.DEFAULT_FOLDER_UUID
-                    LaunchedEffect(folderPasswordCounts) {
-                        passwordsViewModel.setVisibleFolderPasswordCount(folderPasswordCounts[folderUuid])
-                    }
                     val filteredPasswordsSelectedFolder = remember(filteredPasswordList) {
-                        filteredPasswordList?.filter {
+                        filteredPasswordList.filter {
                             it.folder == folderUuid
                         }
                     }
                     val filteredFoldersSelectedFolder = remember(filteredFolderList) {
-                        filteredFolderList?.filter {
+                        filteredFolderList.filter {
                             it.parent == folderUuid
                         }
                     }
@@ -506,31 +462,18 @@ fun NCPNavHost(
                             passwordsDecryptionState.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
-                            passwordsDecryptionState.decryptedList != null -> {
-                                DisposableEffect(folderUuid) {
-                                    if (foldersDecryptionState.decryptedList?.isEmpty() == false) {
-                                        passwordsViewModel.setVisibleFolder(foldersDecryptionState.decryptedList
-                                            ?.firstOrNull { it.id == folderUuid })
-                                    }
-                                    onDispose {
-                                        if (passwordsViewModel.visibleFolder.value?.id == folderUuid) {
-                                            passwordsViewModel.setVisibleFolder(null)
-                                        }
-                                    }
-                                }
-
+                            else -> {
                                 PullToRefreshBody(
                                     isRefreshing = isRefreshing,
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
-                                    if (filteredFoldersSelectedFolder?.isEmpty() == true
-                                        && filteredPasswordsSelectedFolder?.isEmpty() == true
-                                    ) {
+                                    if (filteredFoldersSelectedFolder.isEmpty() && filteredPasswordsSelectedFolder.isEmpty()) {
                                         if (searchQuery.isBlank())
                                             NoContentText()
                                         else
                                             NoResultsText { navController.navigate(NCPScreen.Passwords.name) }
                                     } else {
+                                        val folderPasswordCounts = passwordsViewModel.passwordCounts.collectAsState().value.folderCounts
                                         MixedLazyColumn(
                                             passwords = filteredPasswordsSelectedFolder,
                                             folders = filteredFoldersSelectedFolder,
@@ -545,7 +488,7 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()))
                                                     navController.navigate("${NCPScreen.FolderEdit.name}/${it.id}")
                                             },
-                                            getPainterForUrl = { passwordsViewModel.getPainterForUrl(url = it) }
+                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
                                         )
                                     }
                                 }
@@ -568,11 +511,11 @@ fun NCPNavHost(
                     }
 
                     val passwordUuid = entry.arguments?.getString("password_uuid")
-                    val selectedPassword = remember(passwordsDecryptionState.decryptedList, passwordUuid) {
+                    val selectedPassword = remember(passwords, passwordUuid) {
                         if (passwordUuid == "none") {
                             null
                         } else {
-                            passwordsDecryptionState.decryptedList?.firstOrNull {
+                            passwords.firstOrNull {
                                 it.id == passwordUuid
                             }
                         }
@@ -586,12 +529,14 @@ fun NCPNavHost(
                             passwordsDecryptionState.isLoading || foldersDecryptionState.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
-
-                            passwordsDecryptionState.decryptedList != null && foldersDecryptionState.decryptedList != null -> {
-                                val editablePasswordState = rememberSaveable(selectedPassword, saver = EditablePasswordState.Saver) {
+                            else -> {
+                                val editablePasswordState = rememberSaveable(
+                                    selectedPassword,
+                                    saver = EditablePasswordState.Saver
+                                ) {
                                     EditablePasswordState(
                                         originalPassword = selectedPassword,
-                                        defaultFolder = passwordsViewModel.visibleFolder.value?.id
+                                        defaultFolder = navController.previousBackStackEntry?.arguments?.getString("folder_uuid")
                                             ?: FoldersApi.DEFAULT_FOLDER_UUID
                                     ).apply {
                                         when (autofillData) {
@@ -603,19 +548,25 @@ fun NCPNavHost(
                                                     url.setTextAndPlaceCursorAtEnd(autofillData.saveData.url)
                                                 } else {
                                                     // prioritize existing label and url fields
-                                                    label.setTextAndPlaceCursorAtEnd(label.text.toString().ifBlank { autofillData.saveData.label })
-                                                    url.setTextAndPlaceCursorAtEnd(url.text.toString().ifBlank { autofillData.saveData.url })
+                                                    label.setTextAndPlaceCursorAtEnd(
+                                                        label.text.toString()
+                                                            .ifBlank { autofillData.saveData.label })
+                                                    url.setTextAndPlaceCursorAtEnd(
+                                                        url.text.toString()
+                                                            .ifBlank { autofillData.saveData.url })
                                                     // prioritize new username and password fields
                                                     username.setTextAndPlaceCursorAtEnd(autofillData.saveData.username.ifBlank { username.text.toString() })
                                                     password.setTextAndPlaceCursorAtEnd(autofillData.saveData.password.ifBlank { password.text.toString() })
                                                 }
                                             }
+
                                             is AutofillData.ChoosePwd -> {
                                                 if (selectedPassword == null) {
                                                     label.setTextAndPlaceCursorAtEnd(autofillData.searchHint)
                                                     url.setTextAndPlaceCursorAtEnd(autofillData.searchHint)
                                                 }
                                             }
+
                                             else -> {}
                                         }
                                     }
@@ -623,11 +574,19 @@ fun NCPNavHost(
 
                                 EditablePasswordView(
                                     editablePasswordState = editablePasswordState,
-                                    folders = foldersDecryptionState.decryptedList ?: listOf(),
+                                    folders = folders,
                                     onSavePassword = {
                                         val customFields =
-                                            Json.encodeToString(editablePasswordState.customFields
-                                                .map { CustomField(it.second, it.first, it.third.text.toString()) }.toList())
+                                            Json.encodeToString(
+                                                editablePasswordState.customFields
+                                                .map {
+                                                    CustomField(
+                                                        it.second,
+                                                        it.first,
+                                                        it.third.text.toString()
+                                                    )
+                                                }.toList()
+                                            )
 
                                         if (selectedPassword == null) { // New password
                                             val newPassword = NewPassword(
@@ -637,7 +596,8 @@ fun NCPNavHost(
                                                 url = editablePasswordState.url.text.toString(),
                                                 notes = editablePasswordState.notes.text.toString(),
                                                 customFields = customFields,
-                                                hash = editablePasswordState.password.text.toString().sha1Hash()
+                                                hash = editablePasswordState.password.text.toString()
+                                                    .sha1Hash()
                                                     .take(serverSettings.passwordSecurityHash),
                                                 cseType = "none",
                                                 cseKey = "",
@@ -678,7 +638,8 @@ fun NCPNavHost(
                                                 url = editablePasswordState.url.text.toString(),
                                                 notes = editablePasswordState.notes.text.toString(),
                                                 customFields = customFields,
-                                                hash = editablePasswordState.password.text.toString().sha1Hash()
+                                                hash = editablePasswordState.password.text.toString()
+                                                    .sha1Hash()
                                                     .take(serverSettings.passwordSecurityHash),
                                                 cseType = "none",
                                                 cseKey = "",
@@ -757,11 +718,11 @@ fun NCPNavHost(
                     }
 
                     val folderUuid = entry.arguments?.getString("folder_uuid")
-                    val selectedFolder = remember(foldersDecryptionState.decryptedList, folderUuid) {
+                    val selectedFolder = remember(folders, folderUuid) {
                         if (folderUuid == "none") {
                             null
                         } else {
-                            foldersDecryptionState.decryptedList?.firstOrNull {
+                            folders.firstOrNull {
                                 it.id == folderUuid
                             }
                         }
@@ -775,26 +736,26 @@ fun NCPNavHost(
                             foldersDecryptionState.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
-
-                            foldersDecryptionState.decryptedList != null -> {
+                            else -> {
                                 val editableFolderState =
                                     rememberEditableFolderState(
                                         folder = selectedFolder,
-                                        defaultParent = passwordsViewModel.visibleFolder.value?.id
+                                        defaultParent = navController.previousBackStackEntry?.arguments?.getString("folder_uuid")
                                             ?: FoldersApi.DEFAULT_FOLDER_UUID
                                     )
 
                                 EditableFolderView(
                                     editableFolderState = editableFolderState,
-                                    folders = foldersDecryptionState.decryptedList ?: listOf(),
+                                    folders = folders,
                                     onSaveFolder = {
                                         if (selectedFolder == null) {
                                             val newFolder = keychain?.let {
                                                 NewFolder(
-                                                    label = editableFolderState.label.text.toString().encryptValue(
-                                                        it.current,
-                                                        it
-                                                    ),
+                                                    label = editableFolderState.label.text.toString()
+                                                        .encryptValue(
+                                                            it.current,
+                                                            it
+                                                        ),
                                                     cseType = "CSEv1r1",
                                                     cseKey = it.current,
                                                     parent = editableFolderState.parent.text.toString(),
@@ -829,10 +790,11 @@ fun NCPNavHost(
                                                 UpdatedFolder(
                                                     id = selectedFolder.id,
                                                     revision = selectedFolder.revision,
-                                                    label = editableFolderState.label.text.toString().encryptValue(
-                                                        it.current,
-                                                        it
-                                                    ),
+                                                    label = editableFolderState.label.text.toString()
+                                                        .encryptValue(
+                                                            it.current,
+                                                            it
+                                                        ),
                                                     cseType = "CSEv1r1",
                                                     cseKey = it.current,
                                                     parent = editableFolderState.parent.text.toString(),
@@ -905,18 +867,18 @@ fun NCPNavHost(
                             passwordsDecryptionState.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
-                            passwordsDecryptionState.decryptedList != null -> {
+                            else -> {
                                 PullToRefreshBody(
                                     isRefreshing = isRefreshing,
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
-                                    if (trashedPasswordList?.isEmpty() == true) {
+                                    if (trashedPasswordList.isEmpty()) {
                                         NoContentText()
                                     } else {
                                         MixedLazyColumn(
                                             passwords = trashedPasswordList,
                                             onPasswordClick = onPasswordClick,
-                                            getPainterForUrl = { passwordsViewModel.getPainterForUrl(url = it) }
+                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
                                         )
                                     }
                                 }

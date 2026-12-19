@@ -29,8 +29,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
@@ -119,7 +121,8 @@ fun EditableFolderView(
         mutableStateOf(false)
     }
 
-    BackHandler(enabled = editableFolderState.hasChanges() && !confirmedDiscard) {
+    val hasChanges by remember { derivedStateOf { editableFolderState.hasChanges() } }
+    BackHandler(enabled = hasChanges && !confirmedDiscard) {
         showDiscardDialog = true
     }
 
@@ -185,7 +188,10 @@ fun EditableFolderView(
                         Text(text = stringResource(id = R.string.error_field_cannot_be_empty))
                     }
                 } else null,
-                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent
+                ),
                 shape = OutlinedTextFieldDefaults.roundedShape,
                 labelPosition = TextFieldLabelPosition.Inside()
             )

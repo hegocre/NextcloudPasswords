@@ -2,7 +2,6 @@ package com.hegocre.nextcloudpasswords.ui.components
 
 import android.content.Intent
 import android.content.res.Configuration
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -21,8 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -57,9 +58,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.hegocre.nextcloudpasswords.R
+import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.utils.AutofillData
 import kotlin.math.roundToInt
@@ -90,15 +92,8 @@ fun NCPSearchTopBar(
     scrollBehavior: TopAppBarScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
         rememberTopAppBarState()
     ),
-    userAvatar: @Composable (Dp) -> Unit = { size ->
-        Image(
-            imageVector = Icons.Outlined.AccountCircle,
-            contentDescription = username,
-            modifier = Modifier.size(size)
-        )
-    },
-    searchQuery: String = "",
-    setSearchQuery: (String) -> Unit = {},
+    getAvatarServiceRequest: (() -> Pair<String, Server>),
+    searchQueryState: TextFieldState = rememberTextFieldState(),
     autofillData: AutofillData? = null,
     onTrashedPasswordsClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
@@ -114,8 +109,7 @@ fun NCPSearchTopBar(
     ) {
         CollapsingOnScroll(scrollBehavior = scrollBehavior) {
             SearchPillAppBar(
-                searchQuery = searchQuery,
-                setSearchQuery = setSearchQuery,
+                searchQueryState = searchQueryState,
                 searchExpanded = searchExpanded,
                 onSearchClick = onSearchClick,
                 onSearchCloseClick = onSearchCloseClick,
@@ -125,7 +119,19 @@ fun NCPSearchTopBar(
                         AccountMenuButton(
                             username = username,
                             serverAddress = serverAddress,
-                            userAvatar = userAvatar,
+                            userAvatar = { size ->
+                                val (url, server) = remember { getAvatarServiceRequest() }
+
+                                RemoteIcon(
+                                    url = url,
+                                    server = server,
+                                    placeholder = Icons.Outlined.AccountCircle,
+                                    contentDescription = "",
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .size(size)
+                                )
+                            },
                             onTrashedPasswordsClick = onTrashedPasswordsClick,
                             onLogoutClick = onLogoutClick
                         )
@@ -138,13 +144,13 @@ fun NCPSearchTopBar(
 
 /**
  * The search field placeholder names the scope of the search and how many passwords it covers,
- * since the list has no title of its own. [folderLabel] is given for a folder other than the root.
+ * since the list has no title of its own. [label] is given for a folder other than the root.
  */
 @Composable
-fun searchPlaceholder(passwordCount: Int?, folderLabel: String? = null): String = when {
+fun searchPlaceholder(passwordCount: Int?, label: String? = null): String = when {
     passwordCount == null -> stringResource(R.string.action_search)
-    folderLabel == null -> stringResource(R.string.action_search_with_count, passwordCount)
-    else -> stringResource(R.string.action_search_in_folder_with_count, folderLabel, passwordCount)
+    label == null -> stringResource(R.string.action_search_with_count, passwordCount)
+    else -> stringResource(R.string.action_search_in_place_with_count, label, passwordCount)
 }
 
 /**
@@ -153,8 +159,7 @@ fun searchPlaceholder(passwordCount: Int?, folderLabel: String? = null): String 
  */
 @Composable
 fun SearchPillAppBar(
-    searchQuery: String,
-    setSearchQuery: (String) -> Unit,
+    searchQueryState: TextFieldState,
     searchExpanded: Boolean,
     onSearchClick: () -> Unit,
     onSearchCloseClick: () -> Unit,
@@ -166,16 +171,6 @@ fun SearchPillAppBar(
     val searchBarState = rememberSearchBarState(
         initialValue = if (searchExpanded) SearchBarValue.Expanded else SearchBarValue.Collapsed
     )
-    val textFieldState = rememberTextFieldState(initialText = searchQuery)
-
-    LaunchedEffect(textFieldState) {
-        snapshotFlow { textFieldState.text.toString() }.collect { setSearchQuery(it) }
-    }
-    LaunchedEffect(searchQuery) {
-        if (textFieldState.text.toString() != searchQuery) {
-            textFieldState.setTextAndPlaceCursorAtEnd(searchQuery)
-        }
-    }
     LaunchedEffect(searchBarState.currentValue) {
         if (searchBarState.currentValue == SearchBarValue.Expanded) onSearchClick()
     }
@@ -205,7 +200,7 @@ fun SearchPillAppBar(
                 .padding(start = 16.dp, end = 8.dp)
         ) {
             SearchBarDefaults.InputField(
-                textFieldState = textFieldState,
+                textFieldState = searchQueryState,
                 searchBarState = searchBarState,
                 onSearch = { keyboardController?.hide() },
                 modifier = Modifier.fillMaxWidth(),
@@ -224,9 +219,9 @@ fun SearchPillAppBar(
                         Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
                     }
                 },
-                trailingIcon = if (searchQuery.isNotEmpty()) {
+                trailingIcon = if (searchQueryState.text.isNotEmpty()) {
                     {
-                        IconButton(onClick = { setSearchQuery("") }) {
+                        IconButton(onClick = { searchQueryState.clearText() }) {
                             Icon(
                                 imageVector = Icons.Default.Clear,
                                 contentDescription = stringResource(id = R.string.action_clear_search_query)
@@ -526,8 +521,7 @@ fun PopupAppMenu(
 fun SearchBarPreview() {
     NextcloudPasswordsTheme {
         SearchPillAppBar(
-            searchQuery = "Query",
-            setSearchQuery = {},
+            searchQueryState = rememberTextFieldState(),
             searchExpanded = true,
             onSearchClick = {},
             onSearchCloseClick = {}

@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
@@ -22,6 +21,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hegocre.nextcloudpasswords.R
+import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -36,7 +36,7 @@ class NCPSearchTopBarTest {
     private fun placeholderFor(passwordCount: Int?, folderLabel: String? = null): String {
         var placeholder = ""
         composeTestRule.setContent {
-            placeholder = searchPlaceholder(passwordCount = passwordCount, folderLabel = folderLabel)
+            placeholder = searchPlaceholder(passwordCount = passwordCount, label = folderLabel)
         }
         composeTestRule.waitForIdle()
         return placeholder
@@ -53,7 +53,7 @@ class NCPSearchTopBarTest {
     @Test
     fun placeholderNamesOpenFolder() {
         assertEquals(
-            context.getString(R.string.action_search_in_folder_with_count, "Work", 12),
+            context.getString(R.string.action_search_in_place_with_count, "Work", 12),
             placeholderFor(passwordCount = 12, folderLabel = "Work")
         )
     }
@@ -63,7 +63,6 @@ class NCPSearchTopBarTest {
         assertEquals(context.getString(R.string.action_search), placeholderFor(passwordCount = null))
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Test
     fun searchFieldHidesOnScrollDownAndReturnsOnScrollUp() {
         composeTestRule.setContent {
@@ -73,6 +72,7 @@ class NCPSearchTopBarTest {
                     NCPSearchTopBar(
                         username = "",
                         serverAddress = "",
+                        getAvatarServiceRequest = { return@NCPSearchTopBar Pair("", Server("", "", "")) },
                         searchPlaceholder = SEARCH_PLACEHOLDER,
                         scrollBehavior = scrollBehavior
                     )

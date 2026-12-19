@@ -1,13 +1,13 @@
 package com.hegocre.nextcloudpasswords.databases.passworddatabase
 
-import androidx.lifecycle.LiveData
 import androidx.room.*
 import com.hegocre.nextcloudpasswords.data.password.Password
+import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface PasswordDatabaseDao {
     @Query("SELECT * FROM passwords")
-    fun fetchAllPasswords(): LiveData<List<Password>>
+    fun fetchAllPasswords(): Flow<List<Password>>
 
     @Query("SELECT id FROM passwords")
     suspend fun fetchAllPasswordsId(): List<String>

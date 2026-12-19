@@ -95,7 +95,7 @@ class ServiceApi private constructor(private val server: Server) {
             Locale.getDefault(),
             AVATAR_URL,
             URLEncoder.encode(server.username, "utf-8"),
-            32
+            64
         )
 
     companion object {

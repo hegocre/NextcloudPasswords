@@ -19,7 +19,11 @@ class UserController private constructor(context: Context) {
     private val folderDatabase = AppDatabase.getInstance(context)
 
     val isLoggedIn: Boolean
-        get() = _preferencesManager.getLoggedInServer() != null
+        get() = with(_preferencesManager) {
+            getLoggedInServer() != null &&
+                    getLoggedInUser() != null &&
+                    getLoggedInPassword() != null
+        }
 
     /**
      * Method to store the server URl and credentials on the storage.

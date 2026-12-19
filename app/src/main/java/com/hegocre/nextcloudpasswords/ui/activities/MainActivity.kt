@@ -10,6 +10,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import androidx.annotation.RequiresApi
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
@@ -25,7 +28,6 @@ import com.hegocre.nextcloudpasswords.services.autofill.AssistStructureParser
 import com.hegocre.nextcloudpasswords.ui.components.NCPAppLockWrapper
 import com.hegocre.nextcloudpasswords.ui.components.NextcloudPasswordsApp
 import com.hegocre.nextcloudpasswords.ui.viewmodels.PasswordsViewModel
-import com.hegocre.nextcloudpasswords.utils.AppLockHelper
 import com.hegocre.nextcloudpasswords.utils.LogHelper
 import com.hegocre.nextcloudpasswords.utils.OkHttpRequest
 import com.hegocre.nextcloudpasswords.utils.enableEdgeToEdgeWithoutNavigationBarScrim
@@ -89,10 +91,14 @@ class MainActivity : FragmentActivity() {
             } else null
 
 
-        passwordsViewModel.clientDeauthorized.observe(this) { deauthorized ->
-            if (deauthorized) {
-                Toast.makeText(this, R.string.client_deauthorized_toast, Toast.LENGTH_LONG).show()
-                logOut()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                passwordsViewModel.clientDeauthorized.collect { deauthorized ->
+                    if (deauthorized) {
+                        Toast.makeText(this@MainActivity, R.string.client_deauthorized_toast, Toast.LENGTH_LONG).show()
+                        logOut()
+                    }
+                }
             }
         }
 
@@ -100,10 +106,9 @@ class MainActivity : FragmentActivity() {
             ImageLoader.Builder(this)
                 .components {
                     add(
-                        OkHttpNetworkFetcherFactory(
-                            callFactory = {
-                                OkHttpRequest.getInstance().client
-                            }
+                        OkHttpRequest.CoilRateLimitFetcherFactory(
+                            delegate = OkHttpNetworkFetcherFactory(callFactory = { OkHttpRequest.getInstance().iconClient }),
+                            minIntervalMs = 250L
                         )
                     )
                 }
@@ -188,11 +193,6 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         passwordsViewModel.onResume()
         super.onResume()
-    }
-
-    override fun onDestroy() {
-        AppLockHelper.getInstance(this).enableLock()
-        super.onDestroy()
     }
 }
 

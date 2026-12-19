@@ -11,7 +11,6 @@ import android.service.autofill.FillResponse
 import android.service.autofill.SaveCallback
 import android.service.autofill.SaveRequest
 import android.util.Log
-import androidx.lifecycle.asFlow
 import com.hegocre.nextcloudpasswords.api.ApiController
 import com.hegocre.nextcloudpasswords.data.password.Password
 import com.hegocre.nextcloudpasswords.data.password.PasswordController
@@ -62,8 +61,8 @@ class NCPAutofillService : AutofillService() {
 
         try {
             decryptedPasswordsState = combine(
-                passwordController.getPasswords().asFlow(),
-                apiController.csEv1Keychain.asFlow()
+                passwordController.getPasswords(),
+                apiController.csEv1Keychain
             ) { passwords, keychain ->
                 passwords.decryptPasswords(keychain).let { decryptedPasswords ->
                     ListDecryptionStateNonNullable(decryptedPasswords, false, decryptedPasswords.size < passwords.size)

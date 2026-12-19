@@ -6,29 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.platform.LocalContext
-import androidx.core.content.ContextCompat
-import androidx.core.graphics.drawable.DrawableCompat
 import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.LiveData
-import androidx.lifecycle.MutableLiveData
+import androidx.lifecycle.application
 import androidx.lifecycle.viewModelScope
-import coil3.compose.rememberAsyncImagePainter
-import coil3.network.NetworkHeaders
-import coil3.network.httpHeaders
-import coil3.request.ImageRequest
-import coil3.request.crossfade
-import coil3.request.error
-import coil3.request.fallback
-import coil3.request.placeholder
-import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.ApiController
+import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.api.encryption.CSEv1Keychain
 import com.hegocre.nextcloudpasswords.api.exceptions.ClientDeauthorizedException
 import com.hegocre.nextcloudpasswords.api.exceptions.PWDv1ChallengeMasterKeyInvalidException
@@ -47,25 +30,29 @@ import com.hegocre.nextcloudpasswords.data.password.UpdatedPassword
 import com.hegocre.nextcloudpasswords.data.serversettings.ServerSettings
 import com.hegocre.nextcloudpasswords.data.user.UserController
 import com.hegocre.nextcloudpasswords.utils.AppLockHelper
+import com.hegocre.nextcloudpasswords.utils.ListDecryptionState
 import com.hegocre.nextcloudpasswords.utils.OkHttpRequest
 import com.hegocre.nextcloudpasswords.utils.PreferencesManager
+import com.hegocre.nextcloudpasswords.utils.extractDomain
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import okhttp3.Credentials
-import java.net.MalformedURLException
-import java.net.URL
+import kotlinx.coroutines.withContext
 
 class PasswordsViewModel(application: Application) : AndroidViewModel(application) {
     private val preferencesManager = PreferencesManager.getInstance(application)
 
-    private var masterPassword: MutableLiveData<String?> = MutableLiveData<String?>(null).also {
-        it.value = preferencesManager.getMasterPassword()
-    }
+    @Volatile
+    private var masterPassword = MutableStateFlow(preferencesManager.getMasterPassword())
 
     private val _isRefreshing = MutableStateFlow(false)
     val isRefreshing: StateFlow<Boolean>
@@ -84,12 +71,13 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     val masterPasswordInvalid: StateFlow<Boolean>
         get() = _masterPasswordInvalid.asStateFlow()
 
-    val clientDeauthorized: LiveData<Boolean>
-        field = MutableLiveData(false)
+    private val _clientDeauthorized = MutableStateFlow(false)
+    val clientDeauthorized: StateFlow<Boolean>
+        get() = _clientDeauthorized.asStateFlow()
 
     private val apiController = ApiController.getInstance(application)
 
-    val sessionOpen
+    val sessionOpen: StateFlow<Boolean>
         get() = apiController.sessionOpen
 
     private val _showSessionOpenError = MutableStateFlow(false)
@@ -100,39 +88,75 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     val showLocalNetworkAccessDialog: StateFlow<Boolean>
         get() = _showLocalNetworkAccessDialog.asStateFlow()
 
-    val csEv1Keychain: LiveData<CSEv1Keychain?>
+    val csEv1Keychain: StateFlow<CSEv1Keychain?>
         get() = apiController.csEv1Keychain
 
-    val serverSettings: LiveData<ServerSettings>
+    val serverSettings: StateFlow<ServerSettings>
         get() = apiController.serverSettings
 
     val server
         get() = UserController.getInstance(getApplication()).getServer()
 
-    val passwords: LiveData<List<Password>>
-        get() = PasswordController.getInstance(getApplication()).getPasswords()
-    val folders: LiveData<List<Folder>>
-        get() = FolderController.getInstance(getApplication()).getFolders()
+    val passwords: StateFlow<ListDecryptionState<Password>> = combine(
+        PasswordController.getInstance(getApplication()).getPasswords(),
+        csEv1Keychain
+    ) { encryptedPasswords, key ->
+        val list = withContext(Dispatchers.Default) {
+            encryptedPasswords.mapNotNull { item ->
+                item.decrypt(key)
+            }
+        }
+        ListDecryptionState(
+            decryptedList = list, isLoading = false
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ListDecryptionState(isLoading = true)
+    )
+
+    data class PasswordCounts(
+        val total: Int? = null,
+        val favorites: Int? = null,
+        val otp: Int? = null,
+        val folderCounts: Map<String, Int>? = null,
+    )
+
+    val passwordCounts: StateFlow<PasswordCounts> = passwords
+        .map { state ->
+            if (state.isLoading) PasswordCounts()
+            else calculatePasswordCounts(state.decryptedList)
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PasswordCounts())
+
+    val folders: StateFlow<ListDecryptionState<Folder>> = combine(
+        FolderController.getInstance(getApplication()).getFolders(),
+        csEv1Keychain
+    ) { encryptedFolders, key ->
+        val list = withContext(Dispatchers.Default) {
+            encryptedFolders.mapNotNull { item ->
+                item.decrypt(key)
+            }
+        }
+        ListDecryptionState(
+            decryptedList = list, isLoading = false
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = ListDecryptionState(isLoading = true)
+    )
 
     var visiblePassword = mutableStateOf<Pair<Password, List<String>>?>(null)
         private set
-    var visibleFolder = mutableStateOf<Folder?>(null)
-        private set
 
-    var totalPasswordCount = mutableStateOf<Int?>(null)
-        private set
-    var totalFavoritePasswordCount = mutableStateOf<Int?>(null)
-        private set
-    var visibleFolderPasswordCount = mutableStateOf<Int?>(null)
-        private set
-    var totalOTPPasswordCount = mutableStateOf<Int?>(null)
-        private set
+    val screenOffReceiver: BroadcastReceiver
 
     init {
         val screenLockFilter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
         }
-        val screenOffReceiver = object : BroadcastReceiver() {
+        screenOffReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 if (context != null && intent != null) {
                     val action = intent.action
@@ -169,7 +193,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (_: PWDv1ChallengeMasterKeyNeededException) {
                 _needsMasterPassword.emit(true)
             } catch (_: ClientDeauthorizedException) {
-                clientDeauthorized.postValue(true)
+                _clientDeauthorized.value = true
             } catch (_: OkHttpRequest.Companion.LocalNetworkAccessPermissionRequiredException) {
                 _showLocalNetworkAccessDialog.emit(true)
                 _showSessionOpenError.emit(true)
@@ -179,7 +203,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
                     is PWDv1ChallengeMasterKeyInvalidException, is PWDv1ChallengePasswordException -> {
                         _needsMasterPassword.emit(true)
                         _masterPasswordInvalid.emit(true)
-                        masterPassword.postValue(null)
+                        masterPassword.value = null
                         preferencesManager.setMasterPassword(null)
                     }
                     else -> {
@@ -194,7 +218,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun setMasterPassword(password: String, save: Boolean = false) {
         openSession(password)
-        masterPassword.postValue(password)
+        masterPassword.value = password
         viewModelScope.launch {
             _needsMasterPassword.emit(false)
             _masterPasswordInvalid.emit(false)
@@ -225,24 +249,8 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         visiblePassword.value = Pair(password, folderPath)
     }
 
-    fun setVisibleFolder(folder: Folder?) {
-        visibleFolder.value = folder
-    }
-
-    fun setTotalPasswordCount(count: Int?) {
-        totalPasswordCount.value = count
-    }
-
-    fun setTotalFavoritePasswordCount(count: Int?) {
-        totalFavoritePasswordCount.value = count
-    }
-
-    fun setVisibleFolderPasswordCount(count: Int?) {
-        visibleFolderPasswordCount.value = count
-    }
-
-    fun setOTPPasswordCount(count: Int?) {
-        totalOTPPasswordCount.value = count
+    fun clearVisiblePassword() {
+        visiblePassword.value = null
     }
 
     fun createPassword(newPassword: NewPassword): Deferred<Boolean> {
@@ -348,70 +356,13 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    @Composable
-    fun getPainterForUrl(url: String): Painter {
-        val context = LocalContext.current
-        val domain = try {
-            URL(url).host
-        } catch (_: MalformedURLException) {
-            url
-        }
-        val (requestUrl, server) = apiController.getFaviconServiceRequest(domain)
-        return rememberAsyncImagePainter(
-            ImageRequest.Builder(context).apply {
-                data(requestUrl)
-                val headers = NetworkHeaders.Builder()
-                    .set("OCS-APIRequest", "true")
-                    .set("Authorization", Credentials.basic(server.username, server.password))
-                    .build()
-                httpHeaders(headers)
-                crossfade(true)
-
-                val tintColor = MaterialTheme.colorScheme.primary.toArgb()
-                val lockDrawable = remember(context, tintColor) {
-                    ContextCompat.getDrawable(context, R.drawable.ic_lock)?.let { drawable ->
-                        val wrappedDrawable = DrawableCompat.wrap(drawable).mutate()
-                        DrawableCompat.setTint(wrappedDrawable, tintColor)
-                        wrappedDrawable
-                    }
-                }
-
-                placeholder(lockDrawable)
-                fallback(lockDrawable)
-                error(lockDrawable)
-            }.build()
-        )
+    fun getFaviconServiceRequest(url: String): Pair<String, Server> {
+        val domain = extractDomain(url)
+        return apiController.getFaviconServiceRequest(domain)
     }
 
-    @Composable
-    fun getPainterForAvatar(): Painter {
-        val context = LocalContext.current
-
-        val (requestUrl, server) = apiController.getAvatarServiceRequest()
-        return rememberAsyncImagePainter(
-            model = ImageRequest.Builder(context).apply {
-                data(requestUrl)
-                val headers = NetworkHeaders.Builder()
-                    .set("OCS-APIRequest", "true")
-                    .set("Authorization", Credentials.basic(server.username, server.password))
-                    .build()
-                httpHeaders(headers)
-                crossfade(true)
-
-                val tintColor = MaterialTheme.colorScheme.primary.toArgb()
-                val accountDrawable = remember(context, tintColor) {
-                    ContextCompat.getDrawable(context, R.drawable.ic_account_circle)?.let { drawable ->
-                        val wrappedDrawable = DrawableCompat.wrap(drawable).mutate()
-                        DrawableCompat.setTint(wrappedDrawable, tintColor)
-                        wrappedDrawable
-                    }
-                }
-
-                placeholder(accountDrawable)
-                fallback(accountDrawable)
-                error(accountDrawable)
-            }.build()
-        )
+    fun getAvatarServiceRequest(): Pair<String, Server> {
+        return apiController.getAvatarServiceRequest()
     }
 
     fun dismissLocalNetworkAccessDialog() {
@@ -438,6 +389,21 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     override fun onCleared() {
-        apiController
+        application.unregisterReceiver(screenOffReceiver)
+    }
+
+    companion object {
+        fun calculatePasswordCounts(passwords: List<Password>): PasswordCounts {
+            val visible = passwords.asSequence()
+                .filter { !it.hidden && !it.trashed }
+
+            val list = visible.toList()
+            return PasswordCounts(
+                total = list.size,
+                favorites = list.count { it.favorite },
+                otp = list.count { it.getOTP().first != null },
+                folderCounts = list.groupingBy { it.folder }.eachCount(),
+            )
+        }
     }
 }

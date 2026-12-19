@@ -1,5 +1,6 @@
 package com.hegocre.nextcloudpasswords
 
+import android.util.Log
 import com.goterl.lazysodium.LazySodiumAndroid
 import com.goterl.lazysodium.SodiumAndroid
 import com.goterl.lazysodium.interfaces.AEAD
@@ -56,6 +57,7 @@ class SodiumTest {
         )
 
         val secret = sodium.sodiumBin2Hex(passwordHash)
+        Log.d("Result", secret.lowercase(Locale.getDefault()))
         assertTrue(secret.lowercase(Locale.getDefault()) == "")
     }
 

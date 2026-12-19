@@ -18,7 +18,7 @@ class OkHttpTlsValidationTest {
         okHttpRequest.initClient(context)
         okHttpRequest.allowInsecureRequests = false
         val request = okHttpRequest.get("https://tls-v1-2.badssl.com:1012/")
-        Assert.assertEquals(request.code, 200)
+        Assert.assertEquals(200, request.code)
     }
 
     @Test(expected = SSLHandshakeException::class)
@@ -37,6 +37,6 @@ class OkHttpTlsValidationTest {
         okHttpRequest.initClient(context)
         okHttpRequest.allowInsecureRequests = true
         val request = okHttpRequest.get("https://self-signed.badssl.com/")
-        Assert.assertEquals(request.code, 200)
+        Assert.assertEquals(200, request.code)
     }
 }

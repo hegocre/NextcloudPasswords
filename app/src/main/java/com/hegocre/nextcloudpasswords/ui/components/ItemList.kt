@@ -1,6 +1,8 @@
 package com.hegocre.nextcloudpasswords.ui.components
 
 import android.widget.Toast
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
@@ -13,10 +15,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -27,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.twotone.Security
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -39,7 +42,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,7 +57,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -64,6 +65,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.hegocre.nextcloudpasswords.R
+import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.data.folder.Folder
 import com.hegocre.nextcloudpasswords.data.password.CustomField
 import com.hegocre.nextcloudpasswords.data.password.Password
@@ -79,41 +81,24 @@ import com.hegocre.nextcloudpasswords.utils.formatOtp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
-
-data class ListDecryptionState<T>(
-    val decryptedList: List<T>? = null,
-    val isLoading: Boolean = false
-)
-
-/**
- * Counts the visible (not hidden, not trashed) passwords per folder id, so a
- * folder row can show how many passwords it directly contains. Counts direct
- * children only, matching the passwords shown when the folder is opened.
- */
-fun folderPasswordCounts(passwords: List<Password>): Map<String, Int> =
-    passwords.asSequence()
-        .filter { !it.hidden && !it.trashed }
-        .groupingBy { it.folder }
-        .eachCount()
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun MixedLazyColumn(
-    passwords: List<Password>? = null,
-    folders: List<Folder>? = null,
+    passwords: List<Password> = listOf(),
+    folders: List<Folder> = listOf(),
     onPasswordClick: ((Password) -> Unit)? = null,
     onPasswordLongClick: ((Password) -> Unit)? = null,
     onFolderClick: ((Folder) -> Unit)? = null,
     onFolderLongClick: ((Folder) -> Unit)? = null,
-    getPainterForUrl: (@Composable (String) -> Painter)? = null,
+    getFaviconServiceRequest: ((String) -> Pair<String, Server>)? = null,
     folderPasswordCounts: Map<String, Int>? = null
 ) {
     val context = LocalContext.current
     val shouldShowIcon by PreferencesManager.getInstance(context).getShowIcons()
         .collectAsState(initial = false, context = Dispatchers.IO)
     val listState = rememberLazyListState()
-    val knobRatio by remember {
-        derivedStateOf { (10f / ((passwords?.size ?: 0) + (folders?.size ?: 0))).coerceIn(0f, 1f) }
-    }
+    val knobRatio = (10f / (passwords.size + folders.size)).coerceIn(0f, 1f)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -130,30 +115,26 @@ fun MixedLazyColumn(
         contentPadding = SegmentedListPadding,
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
     ) {
-        val folderCount = folders?.size ?: 0
-        val rowCount = folderCount + (passwords?.size ?: 0)
-        folders?.let {
-            itemsIndexed(items = it, key = { _, folder -> "folder_${folder.id}" }) { index, folder ->
-                FolderRow(
-                    folder = folder,
-                    passwordCount = folderPasswordCounts?.let { folderPasswordCounts[folder.id] ?: 0 },
-                    onFolderClick = onFolderClick,
-                    onFolderLongClick = onFolderLongClick,
-                    modifier = Modifier.clip(segmentedRowShape(index, rowCount))
-                )
-            }
+        val folderCount = folders.size
+        val rowCount = folderCount + (passwords.size)
+        itemsIndexed(items = folders, key = { _, folder -> "folder_${folder.id}" }) { index, folder ->
+            FolderRow(
+                folder = folder,
+                passwordCount = folderPasswordCounts?.let { folderPasswordCounts[folder.id] ?: 0 },
+                onFolderClick = onFolderClick,
+                onFolderLongClick = onFolderLongClick,
+                modifier = Modifier.clip(segmentedRowShape(index, rowCount))
+            )
         }
-        passwords?.let {
-            itemsIndexed(items = it, key = { _, password -> "password_${password.id}" }) { index, password ->
-                PasswordRow(
-                    password = password,
-                    shouldShowIcon = shouldShowIcon,
-                    onPasswordClick = onPasswordClick,
-                    onPasswordLongClick = onPasswordLongClick,
-                    getPainterForUrl = getPainterForUrl,
-                    modifier = Modifier.clip(segmentedRowShape(folderCount + index, rowCount))
-                )
-            }
+        itemsIndexed(items = passwords, key = { _, password -> "password_${password.id}" }) { index, password ->
+            PasswordRow(
+                password = password,
+                shouldShowIcon = shouldShowIcon,
+                onPasswordClick = onPasswordClick,
+                onPasswordLongClick = onPasswordLongClick,
+                getFaviconServiceRequest = getFaviconServiceRequest,
+                modifier = Modifier.clip(segmentedRowShape(folderCount + index, rowCount))
+            )
         }
         navigationBarSpace()
     }
@@ -162,17 +143,15 @@ fun MixedLazyColumn(
 @Composable
 fun OTPLazyColumn(
     updatePassword: (updatedPassword: UpdatedPassword, shouldEncrypt: Boolean, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
-    passwords: List<Password>? = null,
+    passwords: List<Password> = listOf(),
     onPasswordLongClick: ((Password) -> Unit)? = null,
-    getPainterForUrl: (@Composable (String) -> Painter)? = null,
+    getFaviconServiceRequest: ((String) -> Pair<String, Server>)? = null,
 ) {
     val context = LocalContext.current
     val shouldShowIcon by PreferencesManager.getInstance(context).getShowIcons()
         .collectAsState(initial = false, context = Dispatchers.IO)
     val listState = rememberLazyListState()
-    val knobRatio by remember {
-        derivedStateOf { (10f / (passwords?.size ?: 0)).coerceIn(0f, 1f) }
-    }
+    val knobRatio = (10f / passwords.size).coerceIn(0f, 1f)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -189,17 +168,15 @@ fun OTPLazyColumn(
         contentPadding = SegmentedListPadding,
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)
     ) {
-        passwords?.let {
-            itemsIndexed(items = it, key = { _, password -> password.id }) { index, password ->
-                PasswordOTPRow(
-                    password = password,
-                    shouldShowIcon = shouldShowIcon,
-                    onPasswordLongClick = onPasswordLongClick,
-                    getPainterForUrl = getPainterForUrl,
-                    updatePassword = updatePassword,
-                    modifier = Modifier.clip(segmentedRowShape(index, it.size))
-                )
-            }
+        itemsIndexed(items = passwords, key = { _, password -> password.id }) { index, password ->
+            PasswordOTPRow(
+                password = password,
+                shouldShowIcon = shouldShowIcon,
+                onPasswordLongClick = onPasswordLongClick,
+                getFaviconServiceRequest = getFaviconServiceRequest,
+                updatePassword = updatePassword,
+                modifier = Modifier.clip(segmentedRowShape(index, passwords.size))
+            )
         }
         navigationBarSpace()
     }
@@ -224,7 +201,7 @@ fun PasswordRow(
     shouldShowIcon: Boolean = false,
     onPasswordClick: ((Password) -> Unit)? = null,
     onPasswordLongClick: ((Password) -> Unit)? = null,
-    getPainterForUrl: (@Composable (String) -> Painter)? = null
+    getFaviconServiceRequest: ((String) -> Pair<String, Server>)? = null,
 ) {
     ListItem(
         modifier = modifier
@@ -267,14 +244,17 @@ fun PasswordRow(
         } else null,
         leadingContent = if (shouldShowIcon) {
             {
-                getPainterForUrl?.let {
-                    Image(
-                        painter = getPainterForUrl(password.url.ifBlank { password.label }),
+                getFaviconServiceRequest?.let { faviconServiceRequest ->
+                    val (url, server) = remember (password.url) { faviconServiceRequest(password.url.ifBlank { password.label }) }
+                    RemoteIcon(
+                        url = url,
+                        server = server,
+                        placeholder = Icons.Outlined.Lock,
+                        contentDescription = stringResource(R.string.content_description_site_favicon),
                         modifier = Modifier
                             .size(45.dp)
                             .padding(all = 8.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                        contentDescription = stringResource(R.string.content_description_site_favicon)
+                            .clip(RoundedCornerShape(4.dp))
                     )
                 }
             }
@@ -290,12 +270,12 @@ fun PasswordOTPRow(
     updatePassword: (updatedPassword: UpdatedPassword, shouldEncrypt: Boolean, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
     shouldShowIcon: Boolean = false,
     onPasswordLongClick: ((Password) -> Unit)? = null,
-    getPainterForUrl: (@Composable (String) -> Painter)? = null
+    getFaviconServiceRequest: ((String) -> Pair<String, Server>)? = null,
 ) {
     val context = LocalContext.current
 
-    val customFields by remember {
-        derivedStateOf {
+    val customFields by remember(password.customFields) {
+        mutableStateOf(
             try {
                 if (password.customFields.isNotBlank()) {
                     Json.decodeFromString<List<CustomField>>(password.customFields)
@@ -305,21 +285,11 @@ fun PasswordOTPRow(
             } catch (_: Exception) {
                 listOf()
             }
-        }
+        )
     }
 
     val customFieldOtp by remember {
-        derivedStateOf { customFields.find { it.label == OTP.CUSTOM_FIELD_LABEL } }
-    }
-
-    var waitingForNewRevision by remember(password.id) { mutableStateOf(false) }
-    var initialRevision by remember(password.id) { mutableStateOf(password.revision) }
-
-    LaunchedEffect(password.revision) {
-        if (password.revision != initialRevision) {
-            waitingForNewRevision = false
-            initialRevision = password.revision
-        }
+        mutableStateOf(customFields.find { it.label == OTP.CUSTOM_FIELD_LABEL })
     }
 
     customFieldOtp?.let { otpField ->
@@ -338,7 +308,7 @@ fun PasswordOTPRow(
                 mutableStateOf(runCatching { otpNotNull.getCurrent() }.getOrElse { Pair(null, null) })
             }
             currentOtp.first?.let { code ->
-                var progress by remember { mutableStateOf<Float?>(null) }
+                val progress = remember { Animatable(0f) }
                 var waitingForNewRevision by remember(password.id) { mutableStateOf(false) }
                 var initialRevision by remember(password.id) { mutableStateOf(password.revision) }
 
@@ -365,14 +335,17 @@ fun PasswordOTPRow(
                     },
                     leadingContent = if (shouldShowIcon) {
                         {
-                            getPainterForUrl?.let {
-                                Image(
-                                    painter = getPainterForUrl(password.url.ifBlank { password.label }),
+                            getFaviconServiceRequest?.let { faviconServiceRequest ->
+                                val (url, server) = remember (password.url) { faviconServiceRequest(password.url.ifBlank { password.label }) }
+                                RemoteIcon(
+                                    url = url,
+                                    server = server,
+                                    placeholder = Icons.Outlined.Lock,
+                                    contentDescription = stringResource(R.string.content_description_site_favicon),
                                     modifier = Modifier
                                         .size(45.dp)
                                         .padding(all = 8.dp)
-                                        .clip(RoundedCornerShape(4.dp)),
-                                    contentDescription = stringResource(R.string.content_description_site_favicon)
+                                        .clip(RoundedCornerShape(4.dp))
                                 )
                             }
                         }
@@ -457,9 +430,9 @@ fun PasswordOTPRow(
                                 }
                             }
 
-                            progress?.let {
+                            if (currentOtp.second != null && otpNotNull.type == OTP.Companion.Type.TOTP) {
                                 CircularProgressIndicator(
-                                    progress = { it },
+                                    progress = { progress.value },
                                     modifier = Modifier
                                         .scale(scaleX = -1f, scaleY = 1f)
                                         .align(CenterVertically)
@@ -490,10 +463,27 @@ fun PasswordOTPRow(
                 currentOtp.second?.let { endTimeInMillis ->
                     if (otpNotNull.type == OTP.Companion.Type.TOTP) {
                         LaunchedEffect(endTimeInMillis) {
-                            while (System.currentTimeMillis() < endTimeInMillis) {
-                                val remaining = endTimeInMillis - System.currentTimeMillis()
-                                progress = (remaining.toFloat() / (otpNotNull.period.toFloat() * 1000f))
-                                delay(timeMillis = 50L)
+                            val totalMillis = otpNotNull.period * 1000f
+                            val remaining = endTimeInMillis - System.currentTimeMillis()
+
+                            if (remaining > 0L && totalMillis > 0f) {
+                                progress.snapTo((remaining / totalMillis).coerceIn(0f, 1f))
+                                progress.animateTo(
+                                    targetValue = 0f,
+                                    animationSpec = tween(
+                                        durationMillis = remaining.toInt(),
+                                        easing = LinearEasing
+                                    )
+                                )
+                            } else {
+                                progress.snapTo(0f)
+                            }
+                        }
+
+                        LaunchedEffect(endTimeInMillis) {
+                            val remaining = endTimeInMillis - System.currentTimeMillis()
+                            if (remaining > 0L) {
+                                delay(remaining.milliseconds)
                             }
                             currentOtp = otpNotNull.getCurrent()
                         }

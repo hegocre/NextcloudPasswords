@@ -199,7 +199,8 @@ fun EditablePasswordView(
         mutableStateOf(false)
     }
 
-    BackHandler(enabled = editablePasswordState.hasChanges() && !confirmedDiscard) {
+    val hasChanges by remember { derivedStateOf { editablePasswordState.hasChanges() } }
+    BackHandler(enabled = hasChanges && !confirmedDiscard) {
         showDiscardDialog = true
     }
 
@@ -290,7 +291,10 @@ fun EditablePasswordView(
                         Text(text = stringResource(id = R.string.error_field_cannot_be_empty))
                     }
                 } else null,
-                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent
+                ),
                 shape = OutlinedTextFieldDefaults.roundedShape,
                 labelPosition = TextFieldLabelPosition.Inside()
             )
@@ -305,7 +309,10 @@ fun EditablePasswordView(
                     .fillMaxWidth()
                     .padding(bottom = 16.dp)
                     .padding(horizontal = 16.dp),
-                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent
+                ),
                 shape = OutlinedTextFieldDefaults.roundedShape,
                 labelPosition = TextFieldLabelPosition.Inside()
             )
@@ -372,7 +379,10 @@ fun EditablePasswordView(
                         Text(text = stringResource(id = R.string.error_field_cannot_be_empty))
                     }
                 } else null,
-                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent
+                ),
                 shape = OutlinedTextFieldDefaults.roundedShape,
                 labelPosition = TextFieldLabelPosition.Inside()
             )
@@ -444,7 +454,10 @@ fun EditablePasswordView(
                         Text(text = stringResource(id = R.string.error_enter_valid_url))
                     }
                 } else null,
-                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent
+                ),
                 shape = OutlinedTextFieldDefaults.roundedShape,
                 labelPosition = TextFieldLabelPosition.Inside()
             )
@@ -506,7 +519,10 @@ fun EditablePasswordView(
                         .padding(bottom = 16.dp)
                         .padding(horizontal = 16.dp),
                     textObfuscationMode = if (showValue) TextObfuscationMode.Visible else TextObfuscationMode.System,
-                    colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                    colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent
+                    ),
                     shape = OutlinedTextFieldDefaults.roundedShape,
                     labelPosition = TextFieldLabelPosition.Inside()
                 )
@@ -560,7 +576,10 @@ fun EditablePasswordView(
 
                         else -> null
                     },
-                    colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                    colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent
+                    ),
                     shape = OutlinedTextFieldDefaults.roundedShape,
                     labelPosition = TextFieldLabelPosition.Inside()
                 )
@@ -576,7 +595,10 @@ fun EditablePasswordView(
                     .fillMaxWidth()
                     .padding(bottom = 24.dp)
                     .padding(horizontal = 16.dp),
-                colors = OutlinedTextFieldDefaults.tonalColors().copy(cursorColor = Color.Transparent),
+                colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                    focusedContainerColor = Color.Transparent,
+                    unfocusedContainerColor = Color.Transparent
+                ),
                 shape = OutlinedTextFieldDefaults.roundedShape,
                 labelPosition = TextFieldLabelPosition.Inside()
             )

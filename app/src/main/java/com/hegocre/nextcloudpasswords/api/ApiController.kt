@@ -2,7 +2,6 @@ package com.hegocre.nextcloudpasswords.api
 
 import android.content.Context
 import android.util.Log
-import androidx.lifecycle.MutableLiveData
 import com.hegocre.nextcloudpasswords.api.encryption.CSEv1Keychain
 import com.hegocre.nextcloudpasswords.api.exceptions.PWDv1ChallengeMasterKeyInvalidException
 import com.hegocre.nextcloudpasswords.api.exceptions.PWDv1ChallengeMasterKeyNeededException
@@ -53,9 +52,11 @@ class ApiController private constructor(context: Context) {
 
     private var lastSuccessfulMasterPassword: String? = null
 
-    val csEv1Keychain = MutableLiveData<CSEv1Keychain?>(null)
+    private val _csEv1Keychain = MutableStateFlow<CSEv1Keychain?>(null)
+    val csEv1Keychain: StateFlow<CSEv1Keychain?>
+        get() = _csEv1Keychain.asStateFlow()
 
-    val serverSettings = MutableLiveData(
+    val serverSettings = MutableStateFlow(
         preferencesManager.getServerSettings()
     )
 
@@ -68,7 +69,7 @@ class ApiController private constructor(context: Context) {
             preferencesManager.getCSEv1Keychain(),
             preferencesManager.getMasterPassword()
         )?.let {
-            csEv1Keychain.postValue(it)
+            _csEv1Keychain.value = it
         }
 
         CoroutineScope(Dispatchers.IO).launch {
@@ -80,7 +81,7 @@ class ApiController private constructor(context: Context) {
             }
             Log.i("ServerSettings", "Got server settings")
             val settings = result.data
-            serverSettings.postValue(settings)
+            serverSettings.value = settings
             preferencesManager.setServerSettings(settings)
             preferencesManager.setInstanceColor(settings.themeColorPrimary)
         }
@@ -127,7 +128,7 @@ class ApiController private constructor(context: Context) {
             preferencesManager.getCSEv1Keychain(),
             effectiveMasterPassword
         )?.let {
-            csEv1Keychain.postValue(it)
+            _csEv1Keychain.value = it
         }
 
         val requestResult = sessionApi.requestSession()
@@ -143,7 +144,7 @@ class ApiController private constructor(context: Context) {
                         throw PWDv1ChallengeMasterKeyNeededException()
                     } else {
                         decryptCSEv1Keychain(cachedKeychain, effectiveMasterPassword)?.let {
-                            csEv1Keychain.postValue(it)
+                            _csEv1Keychain.value = it
                         } ?: throw PWDv1ChallengeMasterKeyInvalidException() // Could not decrypt
                     }
                 }
@@ -204,7 +205,7 @@ class ApiController private constructor(context: Context) {
         encryptedKeychainJson.let {
             effectiveMasterPassword?.let { masterPassword ->
                 val keysJson = CSEv1Keychain.decryptJson(encryptedKeychainJson, masterPassword)
-                csEv1Keychain.postValue(CSEv1Keychain.fromJson(keysJson))
+                _csEv1Keychain.value = CSEv1Keychain.fromJson(keysJson)
                 lastSuccessfulMasterPassword = masterPassword
             }
         }
@@ -271,7 +272,7 @@ class ApiController private constructor(context: Context) {
         if (!sessionOpen.value) return false
         if (sessionRenewedTime == null || sessionCode == null) return true //No session
 
-        val sessionLifetime = (serverSettings.value?.sessionLifetime ?: 600).toLong() * 1000
+        val sessionLifetime = serverSettings.value.sessionLifetime.toLong() * 1000
         val sessionExpirationTime = sessionRenewedTime + sessionLifetime
 
         val currentTime = System.currentTimeMillis()
