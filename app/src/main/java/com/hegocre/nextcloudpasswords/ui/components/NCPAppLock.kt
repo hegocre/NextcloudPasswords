@@ -137,7 +137,6 @@ fun NextcloudPasswordsAppLock(
     val (inputPassword, setInputPassword) = rememberSaveable {
         mutableStateOf("")
     }
-    var isError by remember { mutableStateOf(false) }
 
     val context = LocalContext.current
     val hasBiometricAppLock by if (isPreview) remember { mutableStateOf(true) }
@@ -156,13 +155,6 @@ fun NextcloudPasswordsAppLock(
     LaunchedEffect(key1 = inputPassword) {
         if (onCheckPasscode(inputPassword).await()) {
             onCorrectPasscode()
-        }
-    }
-
-    LaunchedEffect(key1 = isError) {
-        if (isError) {
-            delay(1500L.milliseconds)
-            isError = false
         }
     }
 
@@ -220,7 +212,6 @@ fun NextcloudPasswordsAppLock(
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         PasscodeIndicator(
                             inputPassword = inputPassword,
-                            isError = isError
                         )
 
                         val spacerPadding = minOf((screenHeight() * 0.04).roundToInt(), 170)
@@ -251,7 +242,6 @@ fun NextcloudPasswordsAppLock(
                         ) {
                             PasscodeIndicator(
                                 inputPassword = inputPassword,
-                                isError = isError
                             )
                         }
 
@@ -286,15 +276,9 @@ fun NextcloudPasswordsAppLock(
 @Composable
 fun PasscodeIndicator(
     inputPassword: String,
-    isError: Boolean,
 ) {
     Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = if (!isError)
-                stringResource(id = R.string.app_lock_input_passcode)
-            else
-                stringResource(id = R.string.error_app_lock_incorrect_code),
-        )
+        Text(stringResource(id = R.string.app_lock_input_passcode))
 
         val spacerPadding = minOf((screenHeight() * 0.1).roundToInt(), 170)
         Spacer(modifier = Modifier.height(spacerPadding.dp))
