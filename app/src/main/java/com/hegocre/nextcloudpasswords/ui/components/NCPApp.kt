@@ -30,6 +30,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,6 +38,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -115,10 +117,10 @@ fun NextcloudPasswordsApp(
 
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    var searchExpanded by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (autofillData != null && autofillData is AutofillData.ChoosePwd) searchExpanded = true
-    }
+    val searchBarState = rememberSearchBarState(
+        if (autofillData != null && autofillData is AutofillData.ChoosePwd)
+            SearchBarValue.Expanded else SearchBarValue.Collapsed
+    )
     val searchQueryState = rememberTextFieldState(
         when (autofillData) {
             is AutofillData.ChoosePwd -> autofillData.searchHint
@@ -137,9 +139,9 @@ fun NextcloudPasswordsApp(
         // The search field stays in place while typing, as hiding it would hide the focused input
         val scrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
             state = topBarState,
-            canScroll = { !searchExpanded }
+            canScroll = { searchBarState.currentValue != SearchBarValue.Expanded }
         )
-        LaunchedEffect(searchExpanded, currentScreen) { topBarState.heightOffset = 0f }
+        LaunchedEffect(currentScreen) { topBarState.heightOffset = 0f }
 
         val isListScreen =
             currentScreen != NCPScreen.PasswordEdit && currentScreen != NCPScreen.FolderEdit
@@ -230,12 +232,7 @@ fun NextcloudPasswordsApp(
                                     getAvatarServiceRequest = passwordsViewModel::getAvatarServiceRequest,
                                     searchQueryState = searchQueryState,
                                     autofillData = autofillData,
-                                    searchExpanded = searchExpanded,
-                                    onSearchClick = { searchExpanded = true },
-                                    onSearchCloseClick = {
-                                        searchExpanded = false
-                                        searchQueryState.clearText()
-                                    },
+                                    searchBarState = searchBarState,
                                     onTrashedPasswordsClick = {
                                         navController.navigate(NCPScreen.TrashedPasswords.name)
                                     },
@@ -335,10 +332,12 @@ fun NextcloudPasswordsApp(
                                 }
                             }
                         },
-                        searchVisibility = searchExpanded,
+                        searchVisibility = searchBarState.currentValue == SearchBarValue.Expanded,
                         closeSearch = {
-                            searchExpanded = false
                             searchQueryState.clearText()
+                            coroutineScope.launch {
+                                searchBarState.animateToCollapsed()
+                            }
                         },
                     )
 
