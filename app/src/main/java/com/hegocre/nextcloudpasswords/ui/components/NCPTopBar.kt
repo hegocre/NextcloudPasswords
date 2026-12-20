@@ -43,6 +43,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SearchBarDefaults
+import androidx.compose.material3.SearchBarState
 import androidx.compose.material3.SearchBarValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -53,9 +54,11 @@ import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -81,6 +84,7 @@ import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.utils.AutofillData
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 @Composable
@@ -97,9 +101,7 @@ fun NCPSearchTopBar(
     autofillData: AutofillData? = null,
     onTrashedPasswordsClick: () -> Unit = {},
     onLogoutClick: () -> Unit = {},
-    searchExpanded: Boolean = false,
-    onSearchClick: () -> Unit = {},
-    onSearchCloseClick: () -> Unit = {},
+    searchBarState: SearchBarState = rememberSearchBarState(),
 ) {
     // The status bar inset stays put, so the list never scrolls under the status bar icons
     Column(
@@ -110,9 +112,7 @@ fun NCPSearchTopBar(
         CollapsingOnScroll(scrollBehavior = scrollBehavior) {
             SearchPillAppBar(
                 searchQueryState = searchQueryState,
-                searchExpanded = searchExpanded,
-                onSearchClick = onSearchClick,
-                onSearchCloseClick = onSearchCloseClick,
+                searchBarState = searchBarState,
                 placeholder = searchPlaceholder,
                 actions = {
                     if (autofillData == null) {
@@ -155,32 +155,20 @@ fun searchPlaceholder(passwordCount: Int?, label: String? = null): String = when
 
 /**
  * An always visible search field that filters the content below it as the user types, instead of
- * opening a separate results view. [searchExpanded] is true while the user is searching.
+ * opening a separate results view.
  */
 @Composable
 fun SearchPillAppBar(
     searchQueryState: TextFieldState,
-    searchExpanded: Boolean,
-    onSearchClick: () -> Unit,
-    onSearchCloseClick: () -> Unit,
+    searchBarState: SearchBarState,
     placeholder: String = stringResource(R.string.action_search),
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
-    val searchBarState = rememberSearchBarState(
-        initialValue = if (searchExpanded) SearchBarValue.Expanded else SearchBarValue.Collapsed
-    )
+    val coroutineScope = rememberCoroutineScope()
     LaunchedEffect(searchBarState.currentValue) {
-        if (searchBarState.currentValue == SearchBarValue.Expanded) onSearchClick()
-    }
-    LaunchedEffect(searchExpanded) {
-        if (searchExpanded) {
-            searchBarState.animateToExpanded()
-        } else {
-            searchBarState.animateToCollapsed()
-            focusManager.clearFocus()
-        }
+        if (searchBarState.currentValue == SearchBarValue.Collapsed) focusManager.clearFocus()
     }
 
     // AppBarWithSearch is not used, because it disables the keyboard in its collapsed field and
@@ -192,6 +180,7 @@ fun SearchPillAppBar(
             .padding(end = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val showClearText by remember { derivedStateOf { searchQueryState.text.isNotEmpty() } }
         Surface(
             shape = SearchBarDefaults.inputFieldShape,
             color = SearchBarDefaults.colors().containerColor,
@@ -208,8 +197,13 @@ fun SearchPillAppBar(
                     Text(text = placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
                 leadingIcon = {
-                    if (searchExpanded) {
-                        IconButton(onClick = onSearchCloseClick) {
+                    if (searchBarState.currentValue == SearchBarValue.Expanded) {
+                        IconButton(onClick = {
+                            searchQueryState.clearText()
+                            coroutineScope.launch {
+                                searchBarState.animateToCollapsed()
+                            }
+                        }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                                 contentDescription = stringResource(id = R.string.navigation_back)
@@ -219,7 +213,7 @@ fun SearchPillAppBar(
                         Icon(imageVector = Icons.Outlined.Search, contentDescription = null)
                     }
                 },
-                trailingIcon = if (searchQueryState.text.isNotEmpty()) {
+                trailingIcon = if (showClearText) {
                     {
                         IconButton(onClick = { searchQueryState.clearText() }) {
                             Icon(
@@ -522,9 +516,7 @@ fun SearchBarPreview() {
     NextcloudPasswordsTheme {
         SearchPillAppBar(
             searchQueryState = rememberTextFieldState(),
-            searchExpanded = true,
-            onSearchClick = {},
-            onSearchCloseClick = {}
+            searchBarState = rememberSearchBarState()
         )
     }
 }
