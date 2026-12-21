@@ -29,6 +29,9 @@
     <string name="preferences_category_autofill_service">Servicio de autocompletar</string>
     <string name="action_save">Guardar</string>
     <string name="action_edit_password">Editar contraseña</string>
+    <string name="action_close_password_details">Cerrar detalles de la contraseña</string>
+    <string name="action_search_with_count">Buscar (%1$d)</string>
+    <string name="action_search_in_place_with_count">Buscar en %1$s (%2$d)</string>
     <string name="password_folder_attr_label">Nombre</string>
     <string name="custom_field_label">Nombre</string>
     <string name="password_attr_username">Usuario</string>
@@ -177,4 +180,6 @@
     <string name="restore_password">Restaurar contraseña</string>
     <string name="permanently_delete_password">Eliminar contraseña permanentemente</string>
     <string name="action_restore">Restaurar</string>
+    <string name="error_could_not_delete_password">No se ha podido eliminar la contraseña</string>
+    <string name="error_could_not_restore_password">No se ha podido restaurar la contraseña</string>
 </resources>
