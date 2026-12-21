@@ -1086,7 +1086,7 @@ fun IgnoredAppsDialog(
                     LazyColumn(
                         modifier = Modifier
                             .weight(1f, fill = false)
-                            .padding(top = 8.dp)
+                            .padding(top = 16.dp, start = 16.dp, end = 16.dp)
                             .heightIn(max = 400.dp)
                     ) {
                         items(items = visibleApps, key = { it.first }) { (packageName, label) ->
