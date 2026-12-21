@@ -145,6 +145,13 @@
     <string name="dialog_local_network_permission_message">La instancia a la que intenta acceder está en su red local. A partir de Android 17, necesita conceder permiso a esta aplicación para acceder a ella. ¿Desea continuar?</string>
     <string name="copy_otp_preference_title">Copiar el código del autenticador</string>
     <string name="copy_otp_preference_subtitle">Copiar el código actual al rellenar automáticamente una contraseña con autenticador basado en tiempo</string>
+    <string name="ignored_apps_preference_title">Aplicaciones ignoradas</string>
+    <string name="ignored_apps_preference_subtitle_empty">Autocompletado visible en todas las aplicaciones</string>
+    <plurals name="ignored_apps_preference_subtitle">
+        <item quantity="one">Autocompletado oculto en %d aplicación</item>
+        <item quantity="other">Autocompletado oculto en %d aplicaciones</item>
+    </plurals>
+    <string name="search_apps">Buscar aplicaciones</string>
     <string name="error_invalid_otp_url">URL del autenticador inválido</string>
     <string name="error_invalid_otp_type">Tipo del autenticador inválido</string>
     <string name="error_missing_secret">El parámetro \'secret\' es obligatorio</string>
