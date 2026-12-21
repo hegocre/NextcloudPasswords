@@ -95,7 +95,6 @@ fun NextcloudPasswordsApp(
     val keychain by passwordsViewModel.csEv1Keychain.collectAsState()
     val serverSettings by passwordsViewModel.serverSettings.collectAsState()
 
-    val showPasswordDetails = rememberSaveable { mutableStateOf(false) }
     val modalSheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
@@ -168,12 +167,12 @@ fun NextcloudPasswordsApp(
                 ) {
                     AddElementButton(
                         onPasswordAdd = {
-                            showPasswordDetails.value = false
+                            passwordsViewModel.clearVisiblePassword()
                             navController.navigate("${NCPScreen.PasswordEdit.name}/none")
                         },
                         onFolderAdd = if (autofillData is AutofillData.IsSave) null else {
                             {
-                                showPasswordDetails.value = false
+                                passwordsViewModel.clearVisiblePassword()
                                 navController.navigate("${NCPScreen.FolderEdit.name}/none")
                             }
                         },
@@ -295,10 +294,9 @@ fun NextcloudPasswordsApp(
                         passwordsViewModel = passwordsViewModel,
                         autofillData = autofillData,
                         modalSheetState = modalSheetState,
-                        openPasswordDetails = { password, folderPath ->
-                            passwordsViewModel.setVisiblePassword(password, folderPath)
+                        setVisiblePassword = { password ->
+                            passwordsViewModel.setVisiblePassword(password)
                             keyboardController?.hide()
-                            showPasswordDetails.value = true
                         },
                         replyAutofill = replyAutofill,
                         createPassword = { newPassword, onSuccess, onFailure ->
@@ -414,11 +412,7 @@ fun NextcloudPasswordsApp(
                     sessionOpen = sessionOpen,
                     navController = navController,
                     currentScreen = currentScreen,
-                    showPasswordDetails = showPasswordDetails,
-                    onDismiss = {
-                        showPasswordDetails.value = false
-                        passwordsViewModel.clearVisiblePassword()
-                    },
+                    onDismiss = { passwordsViewModel.clearVisiblePassword() },
                     modalSheetState = modalSheetState
                 )
             }

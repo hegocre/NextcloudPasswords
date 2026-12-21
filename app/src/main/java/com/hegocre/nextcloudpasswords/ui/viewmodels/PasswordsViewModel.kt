@@ -326,12 +326,16 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         searchQuery.value = query
     }
 
-    fun setVisiblePassword(password: Password, folderPath: List<String>) {
-        _visiblePassword.value = Pair(password, folderPath)
+    fun setVisiblePassword(passwordId: String) {
+        _visiblePassword.value = passwordId
     }
 
     fun clearVisiblePassword() {
         _visiblePassword.value = null
+    }
+
+    fun clearVisiblePasswordIf(passwordId: String) {
+        _visiblePassword.compareAndSet(passwordId, null)
     }
 
     fun createPassword(newPassword: NewPassword): Deferred<Boolean> {

@@ -38,10 +38,9 @@ enum class PasswordDetailsPlacement { Hidden, SidePane, BottomSheet }
 fun passwordDetailsPlacement(
     windowSizeClass: WindowSizeClass,
     currentScreen: NCPScreen,
-    detailsOpen: Boolean,
     hasVisiblePassword: Boolean,
 ): PasswordDetailsPlacement = when {
-    !detailsOpen || !hasVisiblePassword -> PasswordDetailsPlacement.Hidden
+    !hasVisiblePassword -> PasswordDetailsPlacement.Hidden
     currentScreen == NCPScreen.PasswordEdit || currentScreen == NCPScreen.FolderEdit ->
         PasswordDetailsPlacement.Hidden
     windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND) ->
