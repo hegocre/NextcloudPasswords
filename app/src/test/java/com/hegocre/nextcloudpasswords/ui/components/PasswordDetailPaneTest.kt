@@ -13,7 +13,6 @@ class PasswordDetailPaneTest {
         passwordDetailsPlacement(
             windowSizeClass = windowSizeClass,
             currentScreen = currentScreen,
-            detailsOpen = true,
             hasVisiblePassword = true,
         )
 
@@ -58,8 +57,7 @@ class PasswordDetailPaneTest {
             passwordDetailsPlacement(
                 windowSizeClass = unfoldedFoldableWindow,
                 currentScreen = NCPScreen.Passwords,
-                detailsOpen = false,
-                hasVisiblePassword = true,
+                hasVisiblePassword = false,
             )
         )
     }
@@ -72,7 +70,6 @@ class PasswordDetailPaneTest {
                 passwordDetailsPlacement(
                     windowSizeClass = window,
                     currentScreen = NCPScreen.Passwords,
-                    detailsOpen = true,
                     hasVisiblePassword = false,
                 )
             )

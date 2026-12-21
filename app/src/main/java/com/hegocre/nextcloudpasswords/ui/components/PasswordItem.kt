@@ -56,7 +56,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -83,6 +82,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.hegocre.nextcloudpasswords.R
+import com.hegocre.nextcloudpasswords.api.FoldersApi
 import com.hegocre.nextcloudpasswords.api.encryption.CSEv1Keychain
 import com.hegocre.nextcloudpasswords.data.password.CustomField
 import com.hegocre.nextcloudpasswords.data.password.DeletedPassword
@@ -111,19 +111,14 @@ fun PasswordDetailsHost(
     sessionOpen: Boolean,
     navController: NavHostController,
     currentScreen: NCPScreen,
-    showPasswordDetails: MutableState<Boolean>,
     onDismiss: () -> Unit,
     modalSheetState: SheetState
 ) {
-    val passwordsDecryptionState by passwordsViewModel.passwords.collectAsState()
-    if (passwordsDecryptionState.isLoading) return
-    val passwords = passwordsDecryptionState.decryptedList
     val visiblePassword by passwordsViewModel.visiblePassword.collectAsState()
 
     val detailsPlacement = passwordDetailsPlacement(
         windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass,
         currentScreen = currentScreen,
-        detailsOpen = showPasswordDetails.value,
         hasVisiblePassword = visiblePassword != null,
     )
 
@@ -141,7 +136,6 @@ fun PasswordDetailsHost(
         PasswordDetailPane(onClose = onDismiss) { contentModifier ->
             PasswordDetailsContent(
                 passwordsViewModel = passwordsViewModel,
-                passwords = passwords,
                 keychain = keychain,
                 sessionOpen = sessionOpen,
                 navController = navController,
@@ -160,7 +154,6 @@ fun PasswordDetailsHost(
         ) {
             PasswordDetailsContent(
                 passwordsViewModel = passwordsViewModel,
-                passwords = passwords,
                 keychain = keychain,
                 sessionOpen = sessionOpen,
                 navController = navController,
@@ -183,68 +176,89 @@ fun PasswordDetailsHost(
 @Composable
 fun PasswordDetailsContent(
     passwordsViewModel: PasswordsViewModel,
-    passwords: List<Password>,
     keychain: CSEv1Keychain?,
     sessionOpen: Boolean,
     navController: NavHostController,
-    visiblePassword: Pair<Password, List<String>>?,
+    visiblePassword: String?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val coroutineScope = rememberCoroutineScope()
-    val context = LocalContext.current
-    val updatedPassword = remember (passwords, visiblePassword) {
-        passwords.find { it.id == visiblePassword?.first?.id }
+    val passwordsDecryptionState by passwordsViewModel.passwords.collectAsState()
+    val folderDecryptionState by passwordsViewModel.folders.collectAsState()
+    if (passwordsDecryptionState.isLoading || folderDecryptionState.isLoading) return
+    val passwords = passwordsDecryptionState.decryptedList
+    val folders = folderDecryptionState.decryptedList
+
+    val foundPassword = remember(passwords, visiblePassword) {
+        passwords.find { it.id == visiblePassword }
+    }
+    if (foundPassword == null) {
+        LaunchedEffect(visiblePassword) {
+            if (visiblePassword != null) {
+                passwordsViewModel.clearVisiblePasswordIf(visiblePassword)
+            }
+        }
+        return
     }
 
-    val currentPasswordInfo = visiblePassword?.let { visible ->
-        if (updatedPassword != null) {
-            Pair(
-                // Update the revision, so that multiple HOTP counter updates work
-                visible.first.copy(
-                    revision = updatedPassword.revision,
-                    updated = updatedPassword.updated,
-                ),
-                visible.second
-            )
-        } else visible
+    val baseFolderName = stringResource(R.string.top_level_folder_name)
+    val passwordFolderPath = remember(foundPassword, folders, baseFolderName) {
+        mutableListOf<String>().apply {
+            var nextFolderUuid = foundPassword.folder
+            while (nextFolderUuid != FoldersApi.DEFAULT_FOLDER_UUID) {
+                val nextFolder =
+                    folders.find { it.id == nextFolderUuid }
+                nextFolder?.label?.let {
+                    add(it)
+                }
+                nextFolderUuid = nextFolder?.parent ?: FoldersApi.DEFAULT_FOLDER_UUID
+            }
+            add(baseFolderName)
+        }
     }
+
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+
     val deletePasswordErrorText = stringResource(R.string.error_could_not_delete_password)
     val restorePasswordErrorText = stringResource(R.string.error_could_not_restore_password)
 
     // The details remember state per password, so a pane reused for another one must start fresh
-    key(currentPasswordInfo?.first?.id) {
-        PasswordItem(
-            passwordInfo = currentPasswordInfo,
+    key(foundPassword.id) {
+        PasswordItemContent(
+            password = foundPassword,
+            passwordFolderPath = passwordFolderPath,
             onEditPassword = if (sessionOpen) {
                 {
                     onDismiss()
-                    navController.navigate("${NCPScreen.PasswordEdit.name}/${visiblePassword?.first?.id ?: "none"}")
+                    navController.navigate("${NCPScreen.PasswordEdit.name}/${foundPassword.id}")
                 }
             } else null,
             onDeletePassword = if (sessionOpen) {
-                visiblePassword?.first?.let {
+                foundPassword.let {
                     {
-                        onDismiss()
                         coroutineScope.launch {
                             if (!passwordsViewModel.deletePassword(
                                     DeletedPassword(it.id, it.revision)
                                 ).await()) {
                                 Toast.makeText(context, deletePasswordErrorText, Toast.LENGTH_LONG).show()
+                            } else {
+                                onDismiss()
                             }
                         }
                     }
                 }
             } else null,
             onRestorePassword = if (sessionOpen) {
-                visiblePassword?.first?.let {
+                foundPassword.let {
                     {
-                        onDismiss()
                         coroutineScope.launch {
                             if (!passwordsViewModel.restorePassword(
                                     DeletedPassword(it.id, it.revision)
                                 ).await()) {
                                 Toast.makeText(context, restorePasswordErrorText, Toast.LENGTH_LONG).show()
+                            } else {
+                                onDismiss()
                             }
                         }
                     }
@@ -272,33 +286,9 @@ fun PasswordDetailsContent(
 }
 
 @Composable
-fun PasswordItem(
-    passwordInfo: Pair<Password, List<String>>?,
-    modifier: Modifier = Modifier,
-    updatePassword: (updatedPassword: UpdatedPassword, shouldEncrypt: Boolean, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
-    onEditPassword: (() -> Unit)? = null,
-    onDeletePassword: (() -> Unit)? = null,
-    onRestorePassword: (() -> Unit)? = null,
-) {
-    passwordInfo?.let { pass ->
-        PasswordItemContent(
-            passwordInfo = pass,
-            onEditPassword = onEditPassword,
-            onDeletePassword = onDeletePassword,
-            onRestorePassword = onRestorePassword,
-            updatePassword = updatePassword,
-            modifier = modifier
-        )
-    } ?: Text(
-        text = stringResource(R.string.password),
-        style = MaterialTheme.typography.headlineMedium,
-        modifier = Modifier.padding(bottom = 8.dp)
-    )
-}
-
-@Composable
 fun PasswordItemContent(
-    passwordInfo: Pair<Password, List<String>>,
+    password: Password,
+    passwordFolderPath: List<String>,
     onEditPassword: (() -> Unit)?,
     onDeletePassword: (() -> Unit)?,
     onRestorePassword: (() -> Unit)?,
@@ -310,12 +300,11 @@ fun PasswordItemContent(
 
     val uriHandler = LocalUriHandler.current
 
-    val password = passwordInfo.first
-    val folderPath = remember(passwordInfo.second) {
+    val folderPath = remember(passwordFolderPath) {
         buildAnnotatedString {
             appendInlineContent("folder")
             append(" ")
-            passwordInfo.second.reversed().forEachIndexed { index, folderName ->
+            passwordFolderPath.reversed().forEachIndexed { index, folderName ->
                 if (index != 0) append(" /")
                 append(" $folderName")
             }
@@ -1030,41 +1019,42 @@ fun PasswordMarkdownField(
 fun PasswordItemPreview() {
     NextcloudPasswordsTheme {
         Surface {
-            PasswordItem(
-                passwordInfo = Pair(
-                    Password(
-                        id = "",
-                        label = "Nextcloud with a really long label",
-                        username = "john_doe",
-                        password = "secret_value",
-                        url = "https://nextcloud.com/",
-                        notes = "# This is a note\n\nIt is very important that this is read by all __means__\n\n" +
-                                "## Subsection \n\n This is also important.\n\n" +
-                                "## Another subsection\n\n### Even deeper\n\n Some text\nSome more text",
-                        customFields = "[{\"label\":\"client.ios.otp\",\"type\":\"data\",\"value\":\"{\\\"secret\\\": \\\"hello\\\"}\"}]",
-                        status = 0,
-                        statusCode = "GOOD",
-                        hash = "",
-                        folder = "",
-                        revision = "",
-                        share = null,
-                        shared = false,
-                        cseType = "",
-                        cseKey = "",
-                        sseType = "",
-                        client = "",
-                        hidden = false,
-                        trashed = false,
-                        favorite = true,
-                        editable = true,
-                        edited = 0,
-                        created = 0,
-                        updated = 0
-                    ), listOf("Second", "Home")
+            PasswordItemContent(
+                password = Password(
+                    id = "",
+                    label = "Nextcloud with a really long label",
+                    username = "john_doe",
+                    password = "secret_value",
+                    url = "https://nextcloud.com/",
+                    notes = "# This is a note\n\nIt is very important that this is read by all __means__\n\n" +
+                            "## Subsection \n\n This is also important.\n\n" +
+                            "## Another subsection\n\n### Even deeper\n\n Some text\nSome more text",
+                    customFields = "[{\"label\":\"client.ios.otp\",\"type\":\"data\",\"value\":\"{\\\"secret\\\": \\\"hello\\\"}\"}]",
+                    status = 0,
+                    statusCode = "GOOD",
+                    hash = "",
+                    folder = "",
+                    revision = "",
+                    share = null,
+                    shared = false,
+                    cseType = "",
+                    cseKey = "",
+                    sseType = "",
+                    client = "",
+                    hidden = false,
+                    trashed = false,
+                    favorite = true,
+                    editable = true,
+                    edited = 0,
+                    created = 0,
+                    updated = 0
                 ),
+                passwordFolderPath = listOf("Second", "Home"),
                 onEditPassword = {},
                 modifier = Modifier.padding(bottom = 16.dp),
-                updatePassword = { _, _, _, _ -> }
+                updatePassword = { _, _, _, _ -> },
+                onDeletePassword = { },
+                onRestorePassword = { }
             )
         }
     }

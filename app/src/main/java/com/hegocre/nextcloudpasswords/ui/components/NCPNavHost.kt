@@ -65,7 +65,7 @@ fun NCPNavHost(
     navController: NavHostController,
     passwordsViewModel: PasswordsViewModel,
     autofillData: AutofillData?,
-    openPasswordDetails: (password: Password, folderTree: List<String>) -> Unit,
+    setVisiblePassword: (passwordId: String) -> Unit,
     createPassword: (newPassword: NewPassword, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
     updatePassword: (updatedPassword: UpdatedPassword, shouldEncrypt: Boolean, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
     deletePassword: (deletedPassword: DeletedPassword, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
@@ -103,7 +103,7 @@ fun NCPNavHost(
         sessionOpen,
         folders,
         baseFolderName,
-        openPasswordDetails,
+        setVisiblePassword,
         navController
     ) {
         { password ->
@@ -126,18 +126,7 @@ fun NCPNavHost(
                 }
 
                 else -> {
-                    val folderPath = mutableListOf<String>()
-                    var nextFolderUuid = password.folder
-                    while (nextFolderUuid != FoldersApi.DEFAULT_FOLDER_UUID) {
-                        val nextFolder =
-                            folders.find { it.id == nextFolderUuid }
-                        nextFolder?.label?.let {
-                            folderPath.add(it)
-                        }
-                        nextFolderUuid = nextFolder?.parent ?: FoldersApi.DEFAULT_FOLDER_UUID
-                    }
-                    folderPath.add(baseFolderName)
-                    openPasswordDetails(password, folderPath.toList())
+                    setVisiblePassword(password.id)
                 }
             }
         }
