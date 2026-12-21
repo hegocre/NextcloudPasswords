@@ -43,7 +43,7 @@ jobs:
   instrumented-tests:
     name: Instrumented tests (emulator)
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 45
 
     steps:
@@ -56,19 +56,35 @@ jobs:
       - name: Enable KVM
         shell: bash
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger
+            sudo chmod 666 /dev/kvm || true
+          fi
+      - name: Set up Android SDK & AVD (API 37.0)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_IMG="system-images;android-37.0;google_apis;x86_64"
+          yes | sdkmanager --licenses > /dev/null
+          sdkmanager --install "platform-tools" "build-tools;37.0.0" "platforms;android-37.1" "${SDK_IMG}"
+          echo "no" | avdmanager create avd -n test -k "${SDK_IMG}" --device "pixel_6" --force
       - name: Run instrumented tests on emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: '37.1'
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot-save -noaudio
-          disable-animations: true
-          script: ./gradlew :app:connectedDebugAndroidTest
+        shell: bash
+        env:
+          ANDROID_AVD_HOME: /home/runner/.android/avd
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/emulator/emulator" -avd test \
+            -no-window -gpu swiftshader_indirect -no-snapshot-save -noaudio &
+          EMU_PID=$!
+          trap 'adb -s emulator-5554 emu kill 2>/dev/null || true; wait "$EMU_PID" 2>/dev/null || true' EXIT
+
+          adb wait-for-device
+          adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
+          adb shell 'settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0'
+          ./gradlew :app:connectedDebugAndroidTest
       - name: Upload instrumented test reports
         if: always()
         uses: actions/upload-artifact@v7
