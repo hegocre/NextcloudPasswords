@@ -93,9 +93,9 @@ import com.hegocre.nextcloudpasswords.ui.components.markdown.MDDocument
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.ui.theme.favoriteColor
 import com.hegocre.nextcloudpasswords.ui.viewmodels.PasswordsViewModel
-import com.hegocre.nextcloudpasswords.utils.OTP
-import com.hegocre.nextcloudpasswords.utils.copyToClipboard
-import com.hegocre.nextcloudpasswords.utils.formatOtp
+import com.hegocre.nextcloudpasswords.data.otp.OTP
+import com.hegocre.nextcloudpasswords.data.otp.OTP.Companion.formatOtp
+import com.hegocre.nextcloudpasswords.utils.common.copyToClipboard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json

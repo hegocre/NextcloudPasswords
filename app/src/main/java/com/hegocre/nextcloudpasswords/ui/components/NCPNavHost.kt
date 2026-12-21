@@ -50,11 +50,11 @@ import com.hegocre.nextcloudpasswords.data.password.Password
 import com.hegocre.nextcloudpasswords.data.password.UpdatedPassword
 import com.hegocre.nextcloudpasswords.ui.NCPScreen
 import com.hegocre.nextcloudpasswords.ui.viewmodels.PasswordsViewModel
-import com.hegocre.nextcloudpasswords.utils.PreferencesManager
-import com.hegocre.nextcloudpasswords.utils.encryptValue
-import com.hegocre.nextcloudpasswords.utils.sha1Hash
-import com.hegocre.nextcloudpasswords.utils.AutofillData
-import com.hegocre.nextcloudpasswords.utils.copyToClipboard
+import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
+import com.hegocre.nextcloudpasswords.utils.crypto.encryptValue
+import com.hegocre.nextcloudpasswords.utils.crypto.sha1Hash
+import com.hegocre.nextcloudpasswords.services.autofill.AutofillData
+import com.hegocre.nextcloudpasswords.utils.common.copyToClipboard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch

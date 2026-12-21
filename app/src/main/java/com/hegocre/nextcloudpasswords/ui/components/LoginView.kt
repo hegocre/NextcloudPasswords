@@ -67,7 +67,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
-import com.hegocre.nextcloudpasswords.utils.PreferencesManager
+import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import android.webkit.ClientCertRequest
@@ -76,7 +76,8 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.core.content.ContextCompat
-import com.hegocre.nextcloudpasswords.utils.isDeviceLocalAddress
+import com.hegocre.nextcloudpasswords.utils.network.isDeviceLocalAddress
+import com.hegocre.nextcloudpasswords.utils.network.OkHttpRequest
 import java.io.ByteArrayInputStream
 import java.net.InetAddress
 import java.net.UnknownHostException
@@ -375,7 +376,7 @@ fun NCPWebLoginScreen(
                                     if (selectedAlias != null) {
                                         PreferencesManager.getInstance(context)
                                             .setClientCertAlias(selectedAlias)
-                                        com.hegocre.nextcloudpasswords.utils.OkHttpRequest.getInstance()
+                                        OkHttpRequest.getInstance()
                                             .initClient(context)
 
                                         coroutineScope.launch(Dispatchers.IO) {

@@ -1,7 +1,7 @@
 package com.hegocre.nextcloudpasswords.data.password
 
 import com.hegocre.nextcloudpasswords.api.encryption.CSEv1Keychain
-import com.hegocre.nextcloudpasswords.utils.encryptValue
+import com.hegocre.nextcloudpasswords.utils.crypto.encryptValue
 import kotlinx.serialization.Serializable
 
 /**

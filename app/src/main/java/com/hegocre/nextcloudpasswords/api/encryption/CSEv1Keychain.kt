@@ -5,7 +5,7 @@ import com.goterl.lazysodium.interfaces.PwHash
 import com.goterl.lazysodium.interfaces.SecretBox
 import com.hegocre.nextcloudpasswords.BuildConfig
 import com.hegocre.nextcloudpasswords.api.exceptions.SodiumDecryptionException
-import com.hegocre.nextcloudpasswords.utils.LazySodiumUtils
+import com.hegocre.nextcloudpasswords.utils.crypto.LazySodiumUtils
 import org.json.JSONException
 import org.json.JSONObject
 

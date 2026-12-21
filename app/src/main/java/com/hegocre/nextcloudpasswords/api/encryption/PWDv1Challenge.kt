@@ -7,9 +7,9 @@ import com.hegocre.nextcloudpasswords.BuildConfig
 import com.hegocre.nextcloudpasswords.api.exceptions.PWDv1ChallengeMasterKeyNeededException
 import com.hegocre.nextcloudpasswords.api.exceptions.PWDv1ChallengePasswordException
 import com.hegocre.nextcloudpasswords.api.exceptions.SodiumDecryptionException
-import com.hegocre.nextcloudpasswords.utils.Error
-import com.hegocre.nextcloudpasswords.utils.LazySodiumUtils
-import com.hegocre.nextcloudpasswords.utils.Result
+import com.hegocre.nextcloudpasswords.utils.common.Error
+import com.hegocre.nextcloudpasswords.utils.crypto.LazySodiumUtils
+import com.hegocre.nextcloudpasswords.utils.common.Result
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject

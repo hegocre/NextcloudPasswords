@@ -5,7 +5,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.hegocre.nextcloudpasswords.api.FoldersApi
 import com.hegocre.nextcloudpasswords.api.encryption.CSEv1Keychain
-import com.hegocre.nextcloudpasswords.utils.decryptValue
+import com.hegocre.nextcloudpasswords.utils.crypto.decryptValue
 import kotlinx.serialization.Serializable
 
 /**

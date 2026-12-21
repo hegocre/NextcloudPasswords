@@ -28,11 +28,11 @@ import com.hegocre.nextcloudpasswords.data.password.PasswordController
 import com.hegocre.nextcloudpasswords.data.password.UpdatedPassword
 import com.hegocre.nextcloudpasswords.data.serversettings.ServerSettings
 import com.hegocre.nextcloudpasswords.data.user.UserController
-import com.hegocre.nextcloudpasswords.utils.AppLockHelper
-import com.hegocre.nextcloudpasswords.utils.ListDecryptionState
-import com.hegocre.nextcloudpasswords.utils.OkHttpRequest
-import com.hegocre.nextcloudpasswords.utils.PreferencesManager
-import com.hegocre.nextcloudpasswords.utils.extractDomain
+import com.hegocre.nextcloudpasswords.utils.security.AppLockHelper
+import com.hegocre.nextcloudpasswords.utils.crypto.ListDecryptionState
+import com.hegocre.nextcloudpasswords.utils.network.OkHttpRequest
+import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
+import com.hegocre.nextcloudpasswords.utils.network.extractDomain
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers

@@ -4,9 +4,9 @@ import com.hegocre.nextcloudpasswords.BuildConfig
 import com.hegocre.nextcloudpasswords.api.encryption.PWDv1Challenge
 import com.hegocre.nextcloudpasswords.api.exceptions.ClientDeauthorizedException
 import com.hegocre.nextcloudpasswords.api.exceptions.PWDv1ChallengeMasterKeyInvalidException
-import com.hegocre.nextcloudpasswords.utils.Error
-import com.hegocre.nextcloudpasswords.utils.OkHttpRequest
-import com.hegocre.nextcloudpasswords.utils.Result
+import com.hegocre.nextcloudpasswords.utils.common.Error
+import com.hegocre.nextcloudpasswords.utils.network.OkHttpRequest
+import com.hegocre.nextcloudpasswords.utils.common.Result
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject

@@ -4,13 +4,13 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.hegocre.nextcloudpasswords.api.encryption.CSEv1Keychain
-import com.hegocre.nextcloudpasswords.utils.decryptValue
+import com.hegocre.nextcloudpasswords.utils.crypto.decryptValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import okhttp3.internal.publicsuffix.PublicSuffixDatabase
 import androidx.core.net.toUri
-import com.hegocre.nextcloudpasswords.utils.OTP
+import com.hegocre.nextcloudpasswords.data.otp.OTP
 import kotlinx.serialization.json.Json
 
 /**

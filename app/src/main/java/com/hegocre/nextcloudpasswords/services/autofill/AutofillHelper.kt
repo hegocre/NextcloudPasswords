@@ -23,8 +23,6 @@ import com.hegocre.nextcloudpasswords.ui.activities.MainActivity
 import android.service.autofill.SaveInfo
 import android.os.Bundle
 import android.util.Log
-import com.hegocre.nextcloudpasswords.utils.AutofillData
-import com.hegocre.nextcloudpasswords.utils.PasswordAutofillData
 
 @RequiresApi(Build.VERSION_CODES.O)
 object AutofillHelper {

@@ -7,9 +7,9 @@ import androidx.activity.compose.setContent
 import com.hegocre.nextcloudpasswords.BuildConfig
 import com.hegocre.nextcloudpasswords.ui.components.NCPAboutScreen
 import com.hegocre.nextcloudpasswords.ui.components.NCPAppLockWrapper
-import com.hegocre.nextcloudpasswords.utils.LogHelper
-import com.hegocre.nextcloudpasswords.utils.copyToClipboard
-import com.hegocre.nextcloudpasswords.utils.enableEdgeToEdgeWithoutNavigationBarScrim
+import com.hegocre.nextcloudpasswords.utils.common.LogHelper
+import com.hegocre.nextcloudpasswords.utils.common.copyToClipboard
+import com.hegocre.nextcloudpasswords.utils.common.enableEdgeToEdgeWithoutNavigationBarScrim
 
 class AboutActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
