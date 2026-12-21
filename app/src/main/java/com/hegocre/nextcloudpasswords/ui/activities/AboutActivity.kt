@@ -19,7 +19,9 @@ class AboutActivity : ComponentActivity() {
         setContent {
             NCPAppLockWrapper {
                 NCPAboutScreen(
-                    onBackPressed = this::finish,
+                    onBackPressed = {
+                        finish()
+                    },
                     onLogoLongPressed = {
                         if (BuildConfig.DEBUG) {
                             copyToClipboard(LogHelper.getInstance().appLog)

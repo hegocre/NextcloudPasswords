@@ -299,7 +299,7 @@ fun NCPWebLoginScreen(
                         }
 
                         if (isLocal && ContextCompat.checkSelfPermission(context, "android.permission.ACCESS_LOCAL_NETWORK") != PackageManager.PERMISSION_GRANTED) {
-                            showLocalNetworkAccessDialog = true
+                            view?.post { showLocalNetworkAccessDialog = true }
 
                             val errorStream = ByteArrayInputStream(" ".toByteArray(Charsets.UTF_8))
                             return WebResourceResponse("text/plain", "UTF-8", 403, "FORBIDDEN", null, errorStream)

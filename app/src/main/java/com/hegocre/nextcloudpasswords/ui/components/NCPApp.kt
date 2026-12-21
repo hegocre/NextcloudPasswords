@@ -239,7 +239,7 @@ fun NextcloudPasswordsApp(
                                         )
                                         NCPScreen.OTP -> searchPlaceholder(passwordCounts.otp)
                                     },
-                                    getAvatarServiceRequest = passwordsViewModel::getAvatarServiceRequest,
+                                    getAvatarServiceRequest = { passwordsViewModel.getAvatarServiceRequest() },
                                     searchQueryState = searchQueryState,
                                     autofillData = autofillData,
                                     searchBarState = searchBarState,

@@ -79,7 +79,6 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
-import kotlin.reflect.KFunction3
 
 class EditablePasswordState(
     originalPassword: Password?,
@@ -169,7 +168,7 @@ fun EditablePasswordView(
     folders: List<Folder>,
     isUpdating: Boolean,
     autofillData: AutofillData?,
-    onGeneratePassword: KFunction3<Int, Boolean, Boolean, Deferred<String?>>?,
+    onGeneratePassword: ((Int, Boolean, Boolean) -> Deferred<String?>)?,
     onSavePassword: () -> Unit,
     onDeletePassword: (() -> Unit)? = null
 ) {
@@ -229,7 +228,7 @@ fun EditablePasswordView(
             }?.third ?: emptyOtpState
         }
     }
-    val currentOtp by remember (otpState, otpState.text.toString()) {
+    val currentOtp by remember (otpState) {
         derivedStateOf {
             otpState.text.toString().takeIf { it.isNotBlank() }?.let { otpJSON ->
                 runCatching { Json.decodeFromString<OTP>(otpJSON) }.getOrNull()

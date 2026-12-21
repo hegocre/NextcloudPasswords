@@ -1,7 +1,6 @@
 package com.hegocre.nextcloudpasswords.ui.components.markdown
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,26 +11,24 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.Placeholder
 import androidx.compose.ui.text.PlaceholderVerticalAlign
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.rememberAsyncImagePainter
@@ -54,7 +51,6 @@ import org.commonmark.node.Paragraph
 import org.commonmark.node.StrongEmphasis
 import org.commonmark.node.Text
 
-private const val TAG_URL = "url"
 private const val TAG_IMAGE_URL = "imageUrl"
 
 @Composable
@@ -256,11 +252,14 @@ fun AnnotatedString.Builder.appendMarkdownChildren(
 
             is Link -> {
                 val underline = SpanStyle(colors.primary, textDecoration = TextDecoration.Underline)
-                pushStyle(underline)
-                pushStringAnnotation(TAG_URL, child.destination)
-                appendMarkdownChildren(child, colors)
-                pop()
-                pop()
+                withLink(
+                    LinkAnnotation.Url(
+                        url = child.destination,
+                        styles = TextLinkStyles(style = underline)
+                    )
+                ) {
+                    appendMarkdownChildren(child, colors)
+                }
             }
         }
         child = child.next
@@ -269,24 +268,8 @@ fun AnnotatedString.Builder.appendMarkdownChildren(
 
 @Composable
 fun MarkdownText(text: AnnotatedString, style: TextStyle, modifier: Modifier = Modifier) {
-    val uriHandler = LocalUriHandler.current
-    val layoutResult = remember { mutableStateOf<TextLayoutResult?>(null) }
-
-    Text(text = text,
-        modifier.pointerInput(Unit) {
-            detectTapGestures { offset ->
-                layoutResult.value?.let { layoutResult ->
-                    val position = layoutResult.getOffsetForPosition(offset)
-                    text.getStringAnnotations(position, position)
-                        .firstOrNull()
-                        ?.let { sa ->
-                            if (sa.tag == TAG_URL) {
-                                uriHandler.openUri(sa.item)
-                            }
-                        }
-                }
-            }
-        },
+    Text(
+        text = text,
         style = style,
         inlineContent = mapOf(
             TAG_IMAGE_URL to InlineTextContent(
@@ -300,7 +283,6 @@ fun MarkdownText(text: AnnotatedString, style: TextStyle, modifier: Modifier = M
                 )
 
             }
-        ),
-        onTextLayout = { layoutResult.value = it }
+        )
     )
 }

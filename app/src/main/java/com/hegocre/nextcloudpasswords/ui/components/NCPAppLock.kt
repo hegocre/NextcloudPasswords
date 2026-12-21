@@ -119,8 +119,8 @@ fun NCPAppLockWrapper(
                 exit = fadeOut()
             ) {
                 NextcloudPasswordsAppLock(
-                    onCheckPasscode = appLockHelper::checkPasscode,
-                    onCorrectPasscode = appLockHelper::disableLock
+                    onCheckPasscode = { appLockHelper.checkPasscode(it) },
+                    onCorrectPasscode = { appLockHelper.disableLock() }
                 )
             }
         }

@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -238,7 +239,10 @@ fun RemoteIcon(
 
     val painter = rememberAsyncImagePainter(model)
     val state by painter.state.collectAsState()
-    val showPlaceHolder = state !is AsyncImagePainter.State.Success
+
+    val showPlaceHolder by remember {
+        derivedStateOf { state !is AsyncImagePainter.State.Success }
+    }
 
     Box(modifier = modifier) {
         Image(

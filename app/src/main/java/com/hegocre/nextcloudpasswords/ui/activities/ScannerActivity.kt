@@ -47,6 +47,7 @@ import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.utils.enableEdgeToEdgeWithoutNavigationBarScrim
 import zxingcpp.BarcodeReader
+import java.util.concurrent.atomic.AtomicReference
 
 class ScannerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -100,7 +101,7 @@ fun ScannerScreen(
         if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
     }
 
-    var lastScannedValue by remember { mutableStateOf<String?>(null) }
+    val lastScannedValue = remember { AtomicReference<String?>(null) }
 
     Box(modifier = Modifier.fillMaxSize()) {
         if (hasCameraPermission) {
@@ -133,8 +134,8 @@ fun ScannerScreen(
 
                         val results = barcodeReader.read(it)
                         val value = results.firstOrNull()?.text
-                        if (value != null && value != lastScannedValue) {
-                            lastScannedValue = value
+                        if (value != null && value != lastScannedValue.get()) {
+                            lastScannedValue.set(value)
                             onScanned(value)
                         }
                     }

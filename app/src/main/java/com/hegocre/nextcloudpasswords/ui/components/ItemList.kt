@@ -41,7 +41,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -75,10 +74,8 @@ import com.hegocre.nextcloudpasswords.ui.theme.statusBreached
 import com.hegocre.nextcloudpasswords.ui.theme.statusGood
 import com.hegocre.nextcloudpasswords.ui.theme.statusWeak
 import com.hegocre.nextcloudpasswords.utils.OTP
-import com.hegocre.nextcloudpasswords.utils.PreferencesManager
 import com.hegocre.nextcloudpasswords.utils.copyToClipboard
 import com.hegocre.nextcloudpasswords.utils.formatOtp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.milliseconds
@@ -91,12 +88,10 @@ fun MixedLazyColumn(
     onPasswordLongClick: ((Password) -> Unit)? = null,
     onFolderClick: ((Folder) -> Unit)? = null,
     onFolderLongClick: ((Folder) -> Unit)? = null,
+    shouldShowIcon: Boolean = false,
     getFaviconServiceRequest: ((String) -> Pair<String, Server>)? = null,
     folderPasswordCounts: Map<String, Int>? = null
 ) {
-    val context = LocalContext.current
-    val shouldShowIcon by PreferencesManager.getInstance(context).getShowIcons()
-        .collectAsState(initial = false, context = Dispatchers.IO)
     val listState = rememberLazyListState()
     val knobRatio = (10f / (passwords.size + folders.size)).coerceIn(0f, 1f)
     LazyColumn(
@@ -145,11 +140,9 @@ fun OTPLazyColumn(
     updatePassword: (updatedPassword: UpdatedPassword, shouldEncrypt: Boolean, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
     passwords: List<Password> = listOf(),
     onPasswordLongClick: ((Password) -> Unit)? = null,
+    shouldShowIcon: Boolean = false,
     getFaviconServiceRequest: ((String) -> Pair<String, Server>)? = null,
 ) {
-    val context = LocalContext.current
-    val shouldShowIcon by PreferencesManager.getInstance(context).getShowIcons()
-        .collectAsState(initial = false, context = Dispatchers.IO)
     val listState = rememberLazyListState()
     val knobRatio = (10f / passwords.size).coerceIn(0f, 1f)
     LazyColumn(
@@ -340,7 +333,11 @@ fun PasswordOTPRow(
                     leadingContent = if (shouldShowIcon) {
                         {
                             getFaviconServiceRequest?.let { faviconServiceRequest ->
-                                val (url, server) = remember (password.url) { faviconServiceRequest(password.url.ifBlank { password.label }) }
+                                val (url, server) = remember (
+                                    password.url, password.label, faviconServiceRequest
+                                ) {
+                                    faviconServiceRequest(password.url.ifBlank { password.label })
+                                }
                                 RemoteIcon(
                                     url = url,
                                     server = server,
