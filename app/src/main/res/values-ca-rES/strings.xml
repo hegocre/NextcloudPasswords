@@ -145,6 +145,13 @@
     <string name="dialog_local_network_permission_message">La instància a què esteu intentant accedir es troba a la xarxa local. A partir d\'Android 17, cal atorgar permís a l\'aplicació per accedir-hi. Voleu continuar?</string>
     <string name="copy_otp_preference_title">Copiar codi de l\'autenticador</string>
     <string name="copy_otp_preference_subtitle">Copiar el codi actual quan s\'autocompleti una contrasenya amb autenticador basat en temps</string>
+    <string name="ignored_apps_preference_title">Aplicacions ignorades</string>
+    <string name="ignored_apps_preference_subtitle_empty">S\'autocompleta a totes les aplicacions</string>
+    <plurals name="ignored_apps_preference_subtitle">
+        <item quantity="one">No s\'autocompleta a %d aplicació</item>
+        <item quantity="other">No s\'autocompleta a %d aplicacions</item>
+    </plurals>
+    <string name="search_apps">Cerca aplicacions</string>
     <string name="error_invalid_otp_url">URL de l\'autenticador invàlid</string>
     <string name="error_invalid_otp_type">Tipus de l\'autenticador invàlid</string>
     <string name="error_missing_secret">El paràmetre \'secret\' és obligatori</string>
