@@ -22,7 +22,7 @@ android {
         }
     }
 
-    def vCode = 49
+    def vCode = 54
     def vName = "1.2.1"
 
     defaultConfig {
@@ -122,7 +122,6 @@ dependencies {
     implementation 'com.materialkolor:material-kolor:5.0.1'
 
     implementation 'dev.turingcomplete:kotlin-onetimepassword:3.0.0'
-    implementation 'commons-codec:commons-codec:1.23.0'
 
     implementation 'io.github.zxing-cpp:android:3.2.2'
     implementation 'androidx.camera:camera-core:1.7.0'

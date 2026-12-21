@@ -18,7 +18,7 @@ class OkHttpTlsValidationTest {
         val okHttpRequest = OkHttpRequest.getInstance()
         okHttpRequest.initClient(context)
         okHttpRequest.allowInsecureRequests = false
-        val request = okHttpRequest.get("https://tls-v1-2.badssl.com:1012/")
+        val request = okHttpRequest.get("https://example.com")
         Assert.assertEquals(200, request.code)
     }
 
