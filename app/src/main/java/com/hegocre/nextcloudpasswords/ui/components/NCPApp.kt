@@ -49,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -66,9 +67,12 @@ import com.hegocre.nextcloudpasswords.ui.viewmodels.PasswordsViewModel
 import com.hegocre.nextcloudpasswords.utils.AutofillData
 import com.hegocre.nextcloudpasswords.utils.PreferencesManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.milliseconds
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
 fun NextcloudPasswordsApp(
     passwordsViewModel: PasswordsViewModel,
@@ -129,6 +133,11 @@ fun NextcloudPasswordsApp(
             else -> ""
         }
     )
+    LaunchedEffect(searchQueryState) {
+        snapshotFlow { searchQueryState.text.toString() }
+            .debounce { (if (it.isEmpty()) 0L else 150L).milliseconds }
+            .collect(passwordsViewModel::setSearchQuery)
+    }
 
     val server = remember {
         passwordsViewModel.server
@@ -282,7 +291,6 @@ fun NextcloudPasswordsApp(
                         modifier = Modifier.padding(innerPadding),
                         navController = navController,
                         passwordsViewModel = passwordsViewModel,
-                        searchQuery = searchQueryState.text.toString(),
                         autofillData = autofillData,
                         modalSheetState = modalSheetState,
                         openPasswordDetails = { password, folderPath ->

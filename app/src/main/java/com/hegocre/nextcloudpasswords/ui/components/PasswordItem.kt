@@ -118,7 +118,7 @@ fun PasswordDetailsHost(
     val passwordsDecryptionState by passwordsViewModel.passwords.collectAsState()
     if (passwordsDecryptionState.isLoading) return
     val passwords = passwordsDecryptionState.decryptedList
-    val visiblePassword by passwordsViewModel.visiblePassword
+    val visiblePassword by passwordsViewModel.visiblePassword.collectAsState()
 
     val detailsPlacement = passwordDetailsPlacement(
         windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass,

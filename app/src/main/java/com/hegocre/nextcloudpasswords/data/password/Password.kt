@@ -116,7 +116,7 @@ data class Password(
     }
 
     fun matches(query: String, strictUrlMatching: Boolean = true): Boolean {
-        if (label.lowercase().contains(query.lowercase())) {
+        if (label.contains(query, ignoreCase = true)) {
             return true
         }
 
