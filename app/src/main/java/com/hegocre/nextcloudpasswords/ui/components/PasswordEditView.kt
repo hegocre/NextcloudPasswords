@@ -199,7 +199,7 @@ fun EditablePasswordView(
         mutableStateOf(false)
     }
 
-    val hasChanges by remember { derivedStateOf { editablePasswordState.hasChanges() } }
+    val hasChanges by remember(editablePasswordState) { derivedStateOf { editablePasswordState.hasChanges() } }
     BackHandler(enabled = hasChanges && !confirmedDiscard) {
         showDiscardDialog = true
     }
@@ -222,7 +222,7 @@ fun EditablePasswordView(
     }
 
     val emptyOtpState = rememberTextFieldState()
-    val otpState by remember {
+    val otpState by remember(editablePasswordState) {
         derivedStateOf {
             editablePasswordState.customFields.firstOrNull {
                 it.second == OTP.CUSTOM_FIELD_LABEL
@@ -230,11 +230,11 @@ fun EditablePasswordView(
         }
     }
     val currentOtp by remember (otpState, otpState.text.toString()) {
-        mutableStateOf(
+        derivedStateOf {
             otpState.text.toString().takeIf { it.isNotBlank() }?.let { otpJSON ->
                 runCatching { Json.decodeFromString<OTP>(otpJSON) }.getOrNull()
             }
-        )
+        }
     }
 
     LazyColumn(modifier = Modifier.readableFormWidth()) {

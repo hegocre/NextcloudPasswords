@@ -275,7 +275,7 @@ fun NCPWebLoginScreen(
             Runtime.getRuntime().exit(0)
         }
 
-        val hostCache = LruCache<String, Boolean>(100)
+        val hostCache = remember { LruCache<String, Boolean>(100) }
 
         val webViewClient = remember(skipTlsValidation) {
             object : WebViewClient() {
@@ -463,7 +463,6 @@ fun NCPWebLoginScreen(
                     },
                     update = {
                         it.webViewClient = webViewClient
-                        it.loadUrl(url, mapOf("OCS-APIREQUEST" to "true"))
                     },
                 )
                 if (loadingProgress < 100) {

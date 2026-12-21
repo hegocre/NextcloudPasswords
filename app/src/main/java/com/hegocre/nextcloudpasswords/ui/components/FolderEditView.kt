@@ -121,7 +121,7 @@ fun EditableFolderView(
         mutableStateOf(false)
     }
 
-    val hasChanges by remember { derivedStateOf { editableFolderState.hasChanges() } }
+    val hasChanges by remember(editableFolderState) { derivedStateOf { editableFolderState.hasChanges() } }
     BackHandler(enabled = hasChanges && !confirmedDiscard) {
         showDiscardDialog = true
     }

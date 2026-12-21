@@ -193,11 +193,11 @@ fun PasswordDetailsContent(
 ) {
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
+    val updatedPassword = remember (passwords, visiblePassword) {
+        passwords.find { it.id == visiblePassword?.first?.id }
+    }
 
     val currentPasswordInfo = visiblePassword?.let { visible ->
-        val updatedPassword = remember (passwords, visiblePassword) {
-            passwords.find { it.id == visible.first.id }
-        }
         if (updatedPassword != null) {
             Pair(
                 // Update the revision, so that multiple HOTP counter updates work
@@ -311,7 +311,7 @@ fun PasswordItemContent(
     val uriHandler = LocalUriHandler.current
 
     val password = passwordInfo.first
-    val folderPath = remember {
+    val folderPath = remember(passwordInfo.second) {
         buildAnnotatedString {
             appendInlineContent("folder")
             append(" ")
@@ -322,18 +322,16 @@ fun PasswordItemContent(
         }
     }
 
-    val customFields by remember(password.customFields) {
-        mutableStateOf(
-            try {
-                if (password.customFields.isNotBlank()) {
-                    Json.decodeFromString<List<CustomField>>(password.customFields)
-                } else {
-                    listOf()
-                }
-            } catch (_: Exception) {
+    val customFields = remember(password.customFields) {
+        try {
+            if (password.customFields.isNotBlank()) {
+                Json.decodeFromString<List<CustomField>>(password.customFields)
+            } else {
                 listOf()
             }
-        )
+        } catch (_: Exception) {
+            listOf()
+        }
     }
 
     var showRestorePasswordDialog by rememberSaveable { mutableStateOf(false) }
