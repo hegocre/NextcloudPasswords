@@ -205,7 +205,7 @@ fun String.isValidSecret(): Boolean {
 
 private const val MIN_SECRET_BYTES = 10
 
-private fun decodeBase32(input: String): ByteArray {
+fun decodeBase32(input: String): ByteArray {
     if (input.isEmpty()) return ByteArray(0)
 
     val out = ByteArray((input.length / 8) * 5 + ((input.length % 8) * 5) / 8)
