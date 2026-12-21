@@ -28,15 +28,15 @@ import com.hegocre.nextcloudpasswords.services.autofill.AssistStructureParser
 import com.hegocre.nextcloudpasswords.ui.components.NCPAppLockWrapper
 import com.hegocre.nextcloudpasswords.ui.components.NextcloudPasswordsApp
 import com.hegocre.nextcloudpasswords.ui.viewmodels.PasswordsViewModel
-import com.hegocre.nextcloudpasswords.utils.LogHelper
-import com.hegocre.nextcloudpasswords.utils.OkHttpRequest
-import com.hegocre.nextcloudpasswords.utils.enableEdgeToEdgeWithoutNavigationBarScrim
+import com.hegocre.nextcloudpasswords.utils.common.LogHelper
+import com.hegocre.nextcloudpasswords.utils.network.OkHttpRequest
+import com.hegocre.nextcloudpasswords.utils.common.enableEdgeToEdgeWithoutNavigationBarScrim
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
-import com.hegocre.nextcloudpasswords.utils.AutofillData
-import com.hegocre.nextcloudpasswords.utils.PasswordAutofillData
+import com.hegocre.nextcloudpasswords.services.autofill.AutofillData
+import com.hegocre.nextcloudpasswords.services.autofill.PasswordAutofillData
 
 class MainActivity : FragmentActivity() {
     val passwordsViewModel by viewModels<PasswordsViewModel>()

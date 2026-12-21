@@ -5,9 +5,9 @@ import com.hegocre.nextcloudpasswords.data.folder.DeletedFolder
 import com.hegocre.nextcloudpasswords.data.folder.Folder
 import com.hegocre.nextcloudpasswords.data.folder.NewFolder
 import com.hegocre.nextcloudpasswords.data.folder.UpdatedFolder
-import com.hegocre.nextcloudpasswords.utils.Error
-import com.hegocre.nextcloudpasswords.utils.OkHttpRequest
-import com.hegocre.nextcloudpasswords.utils.Result
+import com.hegocre.nextcloudpasswords.utils.common.Error
+import com.hegocre.nextcloudpasswords.utils.network.OkHttpRequest
+import com.hegocre.nextcloudpasswords.utils.common.Result
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json

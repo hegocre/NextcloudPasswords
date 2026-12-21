@@ -3,7 +3,7 @@ package com.hegocre.nextcloudpasswords.data.user
 import android.content.Context
 import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.databases.AppDatabase
-import com.hegocre.nextcloudpasswords.utils.PreferencesManager
+import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 

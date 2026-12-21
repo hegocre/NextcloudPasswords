@@ -83,7 +83,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
-import com.hegocre.nextcloudpasswords.utils.AutofillData
+import com.hegocre.nextcloudpasswords.services.autofill.AutofillData
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 

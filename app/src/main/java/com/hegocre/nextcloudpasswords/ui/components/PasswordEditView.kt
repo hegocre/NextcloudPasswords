@@ -71,10 +71,10 @@ import com.hegocre.nextcloudpasswords.data.password.CustomField
 import com.hegocre.nextcloudpasswords.data.password.Password
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.ui.theme.favoriteColor
-import com.hegocre.nextcloudpasswords.utils.isValidEmail
-import com.hegocre.nextcloudpasswords.utils.isValidURL
-import com.hegocre.nextcloudpasswords.utils.AutofillData
-import com.hegocre.nextcloudpasswords.utils.OTP
+import com.hegocre.nextcloudpasswords.utils.common.isValidEmail
+import com.hegocre.nextcloudpasswords.utils.common.isValidURL
+import com.hegocre.nextcloudpasswords.services.autofill.AutofillData
+import com.hegocre.nextcloudpasswords.data.otp.OTP
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.launch

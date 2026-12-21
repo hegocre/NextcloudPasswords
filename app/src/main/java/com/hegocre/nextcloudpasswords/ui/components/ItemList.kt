@@ -73,9 +73,9 @@ import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.ui.theme.statusBreached
 import com.hegocre.nextcloudpasswords.ui.theme.statusGood
 import com.hegocre.nextcloudpasswords.ui.theme.statusWeak
-import com.hegocre.nextcloudpasswords.utils.OTP
-import com.hegocre.nextcloudpasswords.utils.copyToClipboard
-import com.hegocre.nextcloudpasswords.utils.formatOtp
+import com.hegocre.nextcloudpasswords.data.otp.OTP
+import com.hegocre.nextcloudpasswords.data.otp.OTP.Companion.formatOtp
+import com.hegocre.nextcloudpasswords.utils.common.copyToClipboard
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlin.time.Duration.Companion.milliseconds

@@ -16,9 +16,9 @@ import com.hegocre.nextcloudpasswords.data.password.Password
 import com.hegocre.nextcloudpasswords.data.password.PasswordController
 import com.hegocre.nextcloudpasswords.data.user.UserController
 import com.hegocre.nextcloudpasswords.data.user.UserException
-import com.hegocre.nextcloudpasswords.utils.PreferencesManager
-import com.hegocre.nextcloudpasswords.utils.decryptPasswords
-import com.hegocre.nextcloudpasswords.utils.AppLockHelper
+import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
+import com.hegocre.nextcloudpasswords.utils.crypto.decryptPasswords
+import com.hegocre.nextcloudpasswords.utils.security.AppLockHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -29,10 +29,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import java.util.concurrent.CancellationException
 import android.content.IntentSender
 import androidx.annotation.RequiresApi
-import com.hegocre.nextcloudpasswords.utils.AutofillData
-import com.hegocre.nextcloudpasswords.utils.PasswordAutofillData
-import com.hegocre.nextcloudpasswords.utils.SaveData
-import com.hegocre.nextcloudpasswords.utils.ListDecryptionStateNonNullable
 import com.hegocre.nextcloudpasswords.R
 
 @RequiresApi(Build.VERSION_CODES.O)
