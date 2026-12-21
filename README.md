@@ -14,19 +14,20 @@ This app connects to a Nextcloud server with Passwords App installed, and allows
 - Display user passwords and folders on a Material Design UI
 - Edit and create passwords, including custom fields
 - Edit and create folders
+- Add and view One Time Password codes (TOTP & HOTP)
 - Show site icons, with cache to minimize data usage (optional)
 - Supports self-signed certificates and client certificates (mTLS)
 - App lock screen with both passcode and biometric authentication
 - Autofill service (Android 8.0 or higher)
 - Uses the latest technologies like Kotlin and Jetpack Compose
-- Privacy friendly: The only server this app connects is your own Nextcloud Server
+- Privacy-friendly: The only server this app connects is your own Nextcloud Server
 - Free and Open Source
 
 ## Screenshots
 
-| ![Light app lock view](/fastlane/metadata/android/en-US/images/phoneScreenshots/1.png) | ![Light password list view](/fastlane/metadata/android/en-US/images/phoneScreenshots/2.png) | ![Light password detail view](/fastlane/metadata/android/en-US/images/phoneScreenshots/3.png) | ![Light password edit view](/fastlane/metadata/android/en-US/images/phoneScreenshots/4.png) |
-|----------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------|
-| ![Dark app lock view](/fastlane/metadata/android/en-US/images/phoneScreenshots/5.png)  | ![Dark password list view](/fastlane/metadata/android/en-US/images/phoneScreenshots/6.png)  | ![Dark password detail view](/fastlane/metadata/android/en-US/images/phoneScreenshots/7.png)  | ![Dark password edit view](/fastlane/metadata/android/en-US/images/phoneScreenshots/8.png)  |
+| ![Light app lock view](/fastlane/metadata/android/en-US/images/phoneScreenshots/01.png) | ![Light password list view](/fastlane/metadata/android/en-US/images/phoneScreenshots/02.png) | ![Light password detail view](/fastlane/metadata/android/en-US/images/phoneScreenshots/03.png) | ![Light password edit view](/fastlane/metadata/android/en-US/images/phoneScreenshots/04.png) | ![Light OTP Tab view](/fastlane/metadata/android/en-US/images/phoneScreenshots/05.png) |
+|-----------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------|
+| ![Dark app lock view](/fastlane/metadata/android/en-US/images/phoneScreenshots/06.png)  | ![Dark password list view](/fastlane/metadata/android/en-US/images/phoneScreenshots/07.png)  | ![Dark password detail view](/fastlane/metadata/android/en-US/images/phoneScreenshots/08.png)  | ![Dark password edit view](/fastlane/metadata/android/en-US/images/phoneScreenshots/09.png)  | ![Dark OTP Tab view](/fastlane/metadata/android/en-US/images/phoneScreenshots/10.png)  |
 
 ## Download
 
@@ -42,7 +43,7 @@ There are many ways you can contribute, including:
 
 - Spread the word! Share the application to help the community grow. A review on Google Play is highly appreciated ⭐
 - Help [translate the app](https://translations.hegocre.com/nextcloud-passwords)!. Make the app multilingual. The more languages, the more people it reaches! 🌏
-- Contribute with the developement. Hop to the [Issues](https://github.com/hegocre/NextcloudPasswords/issues) page, and if you feel like working on something, be my guest! 🧑🏽‍💻
+- Contribute with the development. Hop to the [Issues](https://github.com/hegocre/NextcloudPasswords/issues) page, and if you feel like working on something, be my guest! 🧑🏽‍💻
 - [Make a donation](https://paypal.me/hegocre). Your generosity is the only source of income, and any small tip will be invested in coffee in order to survive those long coding nights 😴
 
 ## Contact
@@ -52,7 +53,7 @@ There are many ways you can contribute, including:
 
 ## License
 
-	Copyright (C) 2023  Hèctor Godoy
+	Copyright (C) 2026  Hèctor Godoy
 	
 	This program is free software: you can redistribute it and/or modify
 	it under the terms of the GNU General Public License as published by

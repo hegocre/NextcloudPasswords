@@ -22,8 +22,8 @@ android {
         }
     }
 
-    def vCode = 54
-    def vName = "1.2.1"
+    def vCode = 55
+    def vName = "1.3.0"
 
     defaultConfig {
         applicationId "com.hegocre.nextcloudpasswords"
