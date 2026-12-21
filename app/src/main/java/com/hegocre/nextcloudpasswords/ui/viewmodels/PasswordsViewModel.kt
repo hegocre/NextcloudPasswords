@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Build
-import androidx.compose.runtime.mutableStateOf
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.application
 import androidx.lifecycle.viewModelScope
@@ -38,11 +37,13 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -51,7 +52,6 @@ import kotlinx.coroutines.withContext
 class PasswordsViewModel(application: Application) : AndroidViewModel(application) {
     private val preferencesManager = PreferencesManager.getInstance(application)
 
-    @Volatile
     private var masterPassword = MutableStateFlow(preferencesManager.getMasterPassword())
 
     private val _isRefreshing = MutableStateFlow(false)
@@ -97,9 +97,39 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     val server
         get() = UserController.getInstance(getApplication()).getServer()
 
+    private val searchQuery = MutableStateFlow("")
+
+    private data class ListOptions(
+        val orderBy: String = PreferencesManager.ORDER_BY_TITLE_ASCENDING,
+        val searchByUsername: Boolean = true,
+        val strictUrlMatching: Boolean = true,
+    )
+
+    private fun ListOptions.passwordComparator(): Comparator<Password> = when (orderBy) {
+        PreferencesManager.ORDER_BY_TITLE_DESCENDING -> compareByDescending { it.label.lowercase() }
+        PreferencesManager.ORDER_BY_DATE_ASCENDING -> compareBy { it.edited }
+        PreferencesManager.ORDER_BY_DATE_DESCENDING -> compareByDescending { it.edited }
+        else -> compareBy { it.label.lowercase() }
+    }
+
+    private fun ListOptions.folderComparator(): Comparator<Folder> = when (orderBy) {
+        PreferencesManager.ORDER_BY_TITLE_DESCENDING -> compareByDescending { it.label.lowercase() }
+        PreferencesManager.ORDER_BY_DATE_ASCENDING -> compareBy { it.edited }
+        PreferencesManager.ORDER_BY_DATE_DESCENDING -> compareByDescending { it.edited }
+        else -> compareBy { it.label.lowercase() }
+    }
+
+    private val listOptions: Flow<ListOptions> = combine(
+        preferencesManager.getOrderBy(),
+        preferencesManager.getSearchByUsername(),
+        preferencesManager.getUseStrictUrlMatching(),
+    ) { orderBy, searchByUsername, strictUrlMatching ->
+        ListOptions(orderBy, searchByUsername, strictUrlMatching)
+    }
+
     val passwords: StateFlow<ListDecryptionState<Password>> = combine(
         PasswordController.getInstance(getApplication()).getPasswords(),
-        csEv1Keychain
+        csEv1Keychain,
     ) { encryptedPasswords, key ->
         val list = withContext(Dispatchers.Default) {
             encryptedPasswords.mapNotNull { item ->
@@ -115,23 +145,9 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         initialValue = ListDecryptionState(isLoading = true)
     )
 
-    data class PasswordCounts(
-        val total: Int? = null,
-        val favorites: Int? = null,
-        val otp: Int? = null,
-        val folderCounts: Map<String, Int>? = null,
-    )
-
-    val passwordCounts: StateFlow<PasswordCounts> = passwords
-        .map { state ->
-            if (state.isLoading) PasswordCounts()
-            else calculatePasswordCounts(state.decryptedList)
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PasswordCounts())
-
     val folders: StateFlow<ListDecryptionState<Folder>> = combine(
         FolderController.getInstance(getApplication()).getFolders(),
-        csEv1Keychain
+        csEv1Keychain,
     ) { encryptedFolders, key ->
         val list = withContext(Dispatchers.Default) {
             encryptedFolders.mapNotNull { item ->
@@ -147,8 +163,69 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         initialValue = ListDecryptionState(isLoading = true)
     )
 
-    var visiblePassword = mutableStateOf<Pair<Password, List<String>>?>(null)
-        private set
+    data class VaultLists(
+        val passwords: List<Password> = emptyList(),
+        val favorites: List<Password> = emptyList(),
+        val otp: List<Password> = emptyList(),
+        val trashed: List<Password> = emptyList(),
+        val folders: List<Folder> = emptyList(),
+        val isSearching: Boolean = false,
+        val isLoading: Boolean = true
+    )
+
+    val vaultLists: StateFlow<VaultLists> = combine(
+        passwords,
+        folders,
+        searchQuery,
+        listOptions
+    ) { passwords, folders, query, options ->
+        val visiblePasswords = passwords.decryptedList.filter { !it.trashed && !it.hidden }
+        val matchedPasswords = visiblePasswords.filter {
+            it.matches(query, options.strictUrlMatching)
+                    || (options.searchByUsername && it.username.contains(query, ignoreCase = true))
+        }
+        val sortedPasswords = matchedPasswords.sortedWith(options.passwordComparator())
+        val visibleFolders = folders.decryptedList.filter {
+            !it.trashed && !it.hidden && it.label.contains(query, ignoreCase = true)
+        }
+        val sortedFolders = visibleFolders.sortedWith(options.folderComparator())
+        VaultLists(
+            passwords = sortedPasswords,
+            favorites = sortedPasswords.filter { it.favorite },
+            otp = sortedPasswords.filter { it.getOTP().first != null }
+                .sortedBy { "${it.label.lowercase()}${it.username.lowercase()}" },
+            trashed = passwords.decryptedList.filter { it.trashed && !it.hidden }.sortedWith(options.passwordComparator()),
+            folders = sortedFolders,
+            isSearching = query.isNotBlank(),
+            isLoading = passwords.isLoading || folders.isLoading
+        )
+    }
+        .flowOn(Dispatchers.Default)
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = VaultLists()
+        )
+
+    data class PasswordCounts(
+        val total: Int? = null,
+        val favorites: Int? = null,
+        val otp: Int? = null,
+        val folderCounts: Map<String, Int>? = null,
+    )
+
+    val passwordCounts: StateFlow<PasswordCounts> = passwords
+        .map { state ->
+            if (state.isLoading) PasswordCounts()
+            else withContext(Dispatchers.Default) {
+                calculatePasswordCounts(state.decryptedList)
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PasswordCounts())
+
+    private val _visiblePassword = MutableStateFlow<Pair<Password, List<String>>?>(null)
+    val visiblePassword
+        get() = _visiblePassword.asStateFlow()
 
     val screenOffReceiver: BroadcastReceiver
 
@@ -170,7 +247,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
             application.registerReceiver(
                 screenOffReceiver,
                 screenLockFilter,
-                Context.RECEIVER_EXPORTED
+                Context.RECEIVER_NOT_EXPORTED
             )
         } else {
             application.registerReceiver(screenOffReceiver, screenLockFilter)
@@ -245,12 +322,16 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun setSearchQuery(query: String) {
+        searchQuery.value = query
+    }
+
     fun setVisiblePassword(password: Password, folderPath: List<String>) {
-        visiblePassword.value = Pair(password, folderPath)
+        _visiblePassword.value = Pair(password, folderPath)
     }
 
     fun clearVisiblePassword() {
-        visiblePassword.value = null
+        _visiblePassword.value = null
     }
 
     fun createPassword(newPassword: NewPassword): Deferred<Boolean> {

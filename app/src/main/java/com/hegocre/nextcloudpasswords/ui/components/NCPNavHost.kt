@@ -64,13 +64,12 @@ import kotlinx.serialization.json.Json
 fun NCPNavHost(
     navController: NavHostController,
     passwordsViewModel: PasswordsViewModel,
-    modifier: Modifier = Modifier,
-    searchQuery: String = "",
     autofillData: AutofillData?,
     openPasswordDetails: (password: Password, folderTree: List<String>) -> Unit,
     createPassword: (newPassword: NewPassword, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
     updatePassword: (updatedPassword: UpdatedPassword, shouldEncrypt: Boolean, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
     deletePassword: (deletedPassword: DeletedPassword, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
+    modifier: Modifier = Modifier,
     replyAutofill: ((label: String, username: String, password: String) -> Unit)? = null,
     modalSheetState: SheetState? = null,
     searchVisibility: Boolean? = null,
@@ -83,11 +82,19 @@ fun NCPNavHost(
     val passwords = passwordsDecryptionState.decryptedList
     val foldersDecryptionState by passwordsViewModel.folders.collectAsState()
     val folders = foldersDecryptionState.decryptedList
+    val passwordCounts by passwordsViewModel.passwordCounts.collectAsState()
+    val vaultLists by passwordsViewModel.vaultLists.collectAsState()
     val keychain by passwordsViewModel.csEv1Keychain.collectAsState()
     val isRefreshing by passwordsViewModel.isRefreshing.collectAsState()
     val isUpdating by passwordsViewModel.isUpdating.collectAsState()
     val serverSettings by passwordsViewModel.serverSettings.collectAsState()
     val sessionOpen by passwordsViewModel.sessionOpen.collectAsState()
+
+    val filteredPasswordList = vaultLists.passwords
+    val filteredFavoritePasswords = vaultLists.favorites
+    val filteredOtpPasswords = vaultLists.otp
+    val trashedPasswordList = vaultLists.trashed
+    val filteredFolderList = vaultLists.folders
 
     val baseFolderName = stringResource(R.string.top_level_folder_name)
     val onPasswordClick: (Password) -> Unit = { password ->
@@ -134,64 +141,7 @@ fun NCPNavHost(
     val startDestination = remember(autofillData, userStartDestination) {
         if (autofillData != null) NCPScreen.Passwords.name else userStartDestination
     }
-
-    val orderBy by PreferencesManager.getInstance(context).getOrderBy()
-        .collectAsState(PreferencesManager.ORDER_BY_TITLE_ASCENDING, context = Dispatchers.IO)
-
-    val searchByUsername by PreferencesManager.getInstance(context).getSearchByUsername()
-        .collectAsState(true, context = Dispatchers.IO)
-    val strictUrlMatching by PreferencesManager.getInstance(context).getUseStrictUrlMatching()
-        .collectAsState(true, context = Dispatchers.IO)
-
-    val filteredPasswordList = remember(passwords, searchQuery, orderBy, searchByUsername, strictUrlMatching) {
-        passwords.filter {
-            !it.hidden && !it.trashed && (it.matches(searchQuery, strictUrlMatching)
-                    || (searchByUsername && it.username.contains(searchQuery)))
-        }.run {
-            return@run when (orderBy) {
-                PreferencesManager.ORDER_BY_TITLE_DESCENDING -> sortedByDescending { it.label.lowercase() }
-                PreferencesManager.ORDER_BY_DATE_ASCENDING -> sortedBy { it.edited }
-                PreferencesManager.ORDER_BY_DATE_DESCENDING -> sortedByDescending { it.edited }
-                else -> sortedBy { it.label.lowercase() }
-            }
-        }
-    }
-
-    val trashedPasswordList = remember(passwords, orderBy) {
-        passwords.filter {
-            !it.hidden && it.trashed
-        }.run {
-            return@run when (orderBy) {
-                PreferencesManager.ORDER_BY_TITLE_DESCENDING -> sortedByDescending { it.label.lowercase() }
-                PreferencesManager.ORDER_BY_DATE_ASCENDING -> sortedBy { it.edited }
-                PreferencesManager.ORDER_BY_DATE_DESCENDING -> sortedByDescending { it.edited }
-                else -> sortedBy { it.label.lowercase() }
-            }
-        }
-    }
-
-    val filteredFavoritePasswords = remember(filteredPasswordList) {
-        filteredPasswordList.filter { it.favorite }
-    }
-
-    val filteredOtpPasswords = remember(filteredPasswordList) {
-        filteredPasswordList.filter { it.getOTP().first != null }
-            .sortedBy { "${it.label.lowercase()}${it.username.lowercase()}" }
-    }
-
-    val filteredFolderList = remember(folders, searchQuery, orderBy) {
-        folders.filter {
-            !it.hidden && !it.trashed && it.label.lowercase().contains(searchQuery.lowercase())
-        }.run {
-            return@run when (orderBy) {
-                PreferencesManager.ORDER_BY_TITLE_DESCENDING -> sortedByDescending { it.label.lowercase() }
-                PreferencesManager.ORDER_BY_DATE_ASCENDING -> sortedBy { it.edited }
-                PreferencesManager.ORDER_BY_DATE_DESCENDING -> sortedByDescending { it.edited }
-                else -> sortedBy { it.label.lowercase() }
-            }
-        }
-    }
-
+    
     NavHost(
         navController = navController,
         startDestination = startDestination,
@@ -210,7 +160,7 @@ fun NCPNavHost(
                         closeSearch = closeSearch
                     ) {
                         when {
-                            passwordsDecryptionState.isLoading -> {
+                            vaultLists.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
                             else -> {
@@ -219,7 +169,7 @@ fun NCPNavHost(
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
                                     if (filteredPasswordList.isEmpty()) {
-                                        if (searchQuery.isBlank()) NoContentText() else NoResultsText()
+                                        if (vaultLists.isSearching) NoResultsText() else NoContentText()
                                     } else if (replyAutofill != null) {
                                         // Reply to the autofill right away without showing any UI
                                         filteredPasswordList
@@ -258,7 +208,7 @@ fun NCPNavHost(
                         closeSearch = closeSearch
                     ) {
                         when {
-                            passwordsDecryptionState.isLoading -> {
+                            vaultLists.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
                             else -> {
@@ -274,8 +224,7 @@ fun NCPNavHost(
                                                 navController.navigate("${NCPScreen.PasswordEdit.name}/")
                                             }
                                         }
-                                        if (searchQuery.isBlank()) NoContentText()
-                                        else NoResultsText()
+                                        if (vaultLists.isSearching) NoResultsText() else NoContentText()
                                     } else {
                                         var hasShownToast by rememberSaveable { mutableStateOf(false) }
                                         if (!hasShownToast && autofillData?.isSave() == true) {
@@ -311,7 +260,7 @@ fun NCPNavHost(
                         closeSearch = closeSearch
                     ) {
                         when {
-                            passwordsDecryptionState.isLoading -> {
+                            vaultLists.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
                             else -> {
@@ -320,10 +269,10 @@ fun NCPNavHost(
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
                                     if (filteredFavoritePasswords.isEmpty()) {
-                                        if (searchQuery.isBlank())
-                                            NoContentText()
-                                        else
+                                        if (vaultLists.isSearching)
                                             NoResultsText { navController.navigate(NCPScreen.Passwords.name) }
+                                        else
+                                            NoContentText()
                                     } else {
                                         MixedLazyColumn(
                                             passwords = filteredFavoritePasswords,
@@ -358,7 +307,7 @@ fun NCPNavHost(
                             }
                         }
                         when {
-                            foldersDecryptionState.isLoading || passwordsDecryptionState.isLoading -> {
+                            vaultLists.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
                             else -> {
@@ -367,16 +316,15 @@ fun NCPNavHost(
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
                                     if (filteredFoldersParentFolder.isEmpty() && filteredPasswordsParentFolder.isEmpty()) {
-                                        if (searchQuery.isBlank())
-                                            NoContentText()
-                                        else
+                                        if (vaultLists.isSearching)
                                             NoResultsText { navController.navigate(NCPScreen.Passwords.name) }
+                                        else
+                                            NoContentText()
                                     } else {
-                                        val folderPasswordCounts = passwordsViewModel.passwordCounts.collectAsState().value.folderCounts
                                         MixedLazyColumn(
                                             passwords = filteredPasswordsParentFolder,
                                             folders = filteredFoldersParentFolder,
-                                            folderPasswordCounts = folderPasswordCounts,
+                                            folderPasswordCounts = passwordCounts.folderCounts,
                                             onPasswordClick = onPasswordClick,
                                             onPasswordLongClick = {
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()) && it.editable)
@@ -403,7 +351,7 @@ fun NCPNavHost(
                         closeSearch = closeSearch
                     ) {
                         when {
-                            passwordsDecryptionState.isLoading -> {
+                            vaultLists.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
                             else -> {
@@ -412,10 +360,10 @@ fun NCPNavHost(
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
                                     if (filteredOtpPasswords.isEmpty()) {
-                                        if (searchQuery.isBlank())
-                                            NoContentText()
-                                        else
+                                        if (vaultLists.isSearching)
                                             NoResultsText { navController.navigate(NCPScreen.Passwords.name) }
+                                        else
+                                            NoContentText()
                                     } else {
                                         OTPLazyColumn(
                                             passwords = filteredOtpPasswords,
@@ -459,7 +407,7 @@ fun NCPNavHost(
                         closeSearch = closeSearch
                     ) {
                         when {
-                            passwordsDecryptionState.isLoading -> {
+                            vaultLists.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
                             else -> {
@@ -468,16 +416,15 @@ fun NCPNavHost(
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
                                     if (filteredFoldersSelectedFolder.isEmpty() && filteredPasswordsSelectedFolder.isEmpty()) {
-                                        if (searchQuery.isBlank())
-                                            NoContentText()
-                                        else
+                                        if (vaultLists.isSearching)
                                             NoResultsText { navController.navigate(NCPScreen.Passwords.name) }
+                                        else
+                                            NoContentText()
                                     } else {
-                                        val folderPasswordCounts = passwordsViewModel.passwordCounts.collectAsState().value.folderCounts
                                         MixedLazyColumn(
                                             passwords = filteredPasswordsSelectedFolder,
                                             folders = filteredFoldersSelectedFolder,
-                                            folderPasswordCounts = folderPasswordCounts,
+                                            folderPasswordCounts = passwordCounts.folderCounts,
                                             onPasswordClick = onPasswordClick,
                                             onPasswordLongClick = {
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()) && it.editable)
@@ -526,7 +473,7 @@ fun NCPNavHost(
                         closeSearch = closeSearch
                     ) {
                         when {
-                            passwordsDecryptionState.isLoading || foldersDecryptionState.isLoading -> {
+                            vaultLists.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
                             else -> {
@@ -733,7 +680,7 @@ fun NCPNavHost(
                         closeSearch = closeSearch
                     ) {
                         when {
-                            foldersDecryptionState.isLoading -> {
+                            vaultLists.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
                             else -> {
@@ -864,7 +811,7 @@ fun NCPNavHost(
                         closeSearch = closeSearch
                     ) {
                         when {
-                            passwordsDecryptionState.isLoading -> {
+                            vaultLists.isLoading -> {
                                 FullScreenLoadingIndicator()
                             }
                             else -> {

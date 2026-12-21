@@ -85,7 +85,7 @@ class EditablePasswordState(
     originalPassword: Password?,
     defaultFolder: String = FoldersApi.DEFAULT_FOLDER_UUID
 ) {
-    val password = TextFieldState(originalPassword?.password ?: "") //by mutableStateOf(originalPassword?.password ?: "")
+    val password = TextFieldState(originalPassword?.password ?: "")
     var label = TextFieldState(originalPassword?.label ?: "")
     var username = TextFieldState(originalPassword?.username ?: "")
     var url = TextFieldState(originalPassword?.url ?: "")
