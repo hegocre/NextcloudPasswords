@@ -1,11 +1,11 @@
 package com.hegocre.nextcloudpasswords.ui.components
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.res.Configuration
 import androidx.biometric.BiometricManager
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -33,6 +33,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,16 +59,20 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalInspectionMode
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
 import com.hegocre.nextcloudpasswords.R
+import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.utils.security.AppLockHelper
-import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
 import com.hegocre.nextcloudpasswords.utils.security.showBiometricPrompt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -113,15 +118,26 @@ fun NCPAppLockWrapper(
                 content()
             }
 
-            AnimatedVisibility(
-                visible = shouldLock,
-                enter = fadeIn(),
-                exit = fadeOut()
-            ) {
-                NextcloudPasswordsAppLock(
-                    onCheckPasscode = { appLockHelper.checkPasscode(it) },
-                    onCorrectPasscode = { appLockHelper.disableLock() }
-                )
+            if (shouldLock) {
+                Dialog(
+                    onDismissRequest = { context.findActivity()?.moveTaskToBack(true) },
+                    properties = DialogProperties(
+                        dismissOnBackPress = true,
+                        dismissOnClickOutside = false,
+                        usePlatformDefaultWidth = false,
+                        decorFitsSystemWindows = false // Allows edge-to-edge lock screen
+                    )
+                ) {
+                    val dialogWindow = (LocalView.current.parent as? DialogWindowProvider)?.window
+                    SideEffect {
+                        dialogWindow?.setDimAmount(0f)
+                    }
+
+                    NextcloudPasswordsAppLock(
+                        onCheckPasscode = { appLockHelper.checkPasscode(it) },
+                        onCorrectPasscode = { appLockHelper.disableLock() }
+                    )
+                }
             }
         }
     }
@@ -509,6 +525,12 @@ fun buttonPadding(): Int {
         if (LocalConfiguration.current.orientation != Configuration.ORIENTATION_LANDSCAPE) 0.8f else 1f
     )
     return minOf((screenHeight * 0.04).roundToInt(), (screenWidth() * 0.06).roundToInt(), 8)
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 @Preview

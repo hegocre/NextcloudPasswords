@@ -4,7 +4,6 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -42,31 +41,35 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hegocre.nextcloudpasswords.R
+import com.hegocre.nextcloudpasswords.ui.components.NCPAppLockWrapper
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.utils.common.enableEdgeToEdgeWithoutNavigationBarScrim
 import zxingcpp.BarcodeReader
 import java.util.concurrent.atomic.AtomicReference
 
-class ScannerActivity : ComponentActivity() {
+class ScannerActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdgeWithoutNavigationBarScrim()
         setContent {
-            NextcloudPasswordsTheme {
-                ScannerScreen(
-                    onScanned = { scannedValue ->
-                        val resultIntent = Intent().putExtra("SCAN_RESULT", scannedValue)
-                        setResult(RESULT_OK, resultIntent)
-                        finish()
-                    },
-                    onCancelled = { exception ->
-                        val exceptionIntent = Intent().putExtra("EXCEPTION", exception)
-                        setResult(RESULT_CANCELED, exceptionIntent)
-                        finish()
-                    }
-                )
+            NCPAppLockWrapper {
+                NextcloudPasswordsTheme {
+                    ScannerScreen(
+                        onScanned = { scannedValue ->
+                            val resultIntent = Intent().putExtra("SCAN_RESULT", scannedValue)
+                            setResult(RESULT_OK, resultIntent)
+                            finish()
+                        },
+                        onCancelled = { exception ->
+                            val exceptionIntent = Intent().putExtra("EXCEPTION", exception)
+                            setResult(RESULT_CANCELED, exceptionIntent)
+                            finish()
+                        }
+                    )
+                }
             }
         }
     }
