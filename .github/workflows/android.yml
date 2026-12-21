@@ -43,7 +43,7 @@ jobs:
   instrumented-tests:
     name: Instrumented tests (emulator)
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-26.04
+    runs-on: ubuntu-latest
     timeout-minutes: 45
 
     steps:
@@ -56,46 +56,20 @@ jobs:
       - name: Enable KVM
         shell: bash
         run: |
-          if [ -e /dev/kvm ]; then
-            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-            sudo udevadm control --reload-rules
-            sudo udevadm trigger
-            sudo chmod 666 /dev/kvm || true
-          fi
-      - name: Set up Android SDK & AVD (API 37.0)
-        shell: bash
-        run: |
-          set -euo pipefail
-          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          SDKMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 2 -name sdkmanager -type f 2>/dev/null | sort -V | tail -n 1)"
-          AVDMANAGER="$(find "$SDK_ROOT/cmdline-tools" -maxdepth 2 -name avdmanager -type f 2>/dev/null | sort -V | tail -n 1)"
-          test -n "$SDKMANAGER" && test -n "$AVDMANAGER"
-          
-          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
-          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
-          echo "$SDK_ROOT/emulator" >> "$GITHUB_PATH"
-          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
-          
-          SDK_IMG="system-images;android-37.0;google_apis;x86_64"
-          (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null
-          "$SDKMANAGER" --sdk_root="$SDK_ROOT" --install "platform-tools" "build-tools;37.0.0" "platforms;android-37.1" "${SDK_IMG}"
-          echo "no" | "$AVDMANAGER" create avd -n test -k "${SDK_IMG}" --device "pixel_6" --force
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger
+          sudo chmod 666 /dev/kvm || true
       - name: Run instrumented tests on emulator
-        shell: bash
-        env:
-          ANDROID_AVD_HOME: /home/runner/.android/avd
-        run: |
-          set -euo pipefail
-          "$ANDROID_HOME/emulator/emulator" -avd test \
-            -no-window -gpu swiftshader_indirect -no-snapshot-save -noaudio &
-          EMU_PID=$!
-          trap 'adb -s emulator-5554 emu kill 2>/dev/null || true; wait "$EMU_PID" 2>/dev/null || true' EXIT
-          
-          adb wait-for-device
-          adb shell 'while [ "$(getprop sys.boot_completed)" != "1" ]; do sleep 2; done'
-          adb shell 'settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0'
-          ./gradlew :app:connectedDebugAndroidTest
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot-save -noaudio
+          disable-animations: true
+          script: ./gradlew :app:connectedDebugAndroidTest
       - name: Upload instrumented test reports
         if: always()
         uses: actions/upload-artifact@v7
