@@ -56,6 +56,7 @@ import com.hegocre.nextcloudpasswords.utils.sha1Hash
 import com.hegocre.nextcloudpasswords.utils.AutofillData
 import com.hegocre.nextcloudpasswords.utils.copyToClipboard
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
@@ -138,12 +139,25 @@ fun NCPNavHost(
         }
     }
 
-    val userStartDestination by PreferencesManager.getInstance(context).getStartScreen()
-        .collectAsState(NCPScreen.Passwords.name, context = Dispatchers.IO)
-
-    val startDestination = remember(autofillData, userStartDestination) {
-        if (autofillData != null) NCPScreen.Passwords.name else userStartDestination
+    var userStartDestination by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        if (userStartDestination == null) {
+            userStartDestination = PreferencesManager.getInstance(context).getStartScreen().first()
+        }
     }
+    val loadedStartDestination = userStartDestination
+
+    if (loadedStartDestination == null) {
+        FullScreenLoadingIndicator()
+        return
+    }
+
+    val startDestination = remember(autofillData, loadedStartDestination) {
+        if (autofillData != null) NCPScreen.Passwords.name else loadedStartDestination
+    }
+
+    val shouldShowIcon by PreferencesManager.getInstance(context).getShowIcons()
+        .collectAsState(initial = false, context = Dispatchers.IO)
     
     NavHost(
         navController = navController,
@@ -178,20 +192,22 @@ fun NCPNavHost(
                                         filteredPasswordList
                                             .firstOrNull { it.id == autofillData.id }
                                             ?.let {
-                                                if (PreferencesManager.getInstance(context)
-                                                        .getCopyOTPOnAutofill()
-                                                ) {
-                                                    val otp = it.getOTP()
-                                                    if (otp.second != null) {
-                                                        otp.first?.let { otpCode ->
-                                                            context.copyToClipboard(
-                                                                otpCode,
-                                                                isSensitive = true
-                                                            )
+                                                LaunchedEffect(Unit) {
+                                                    if (PreferencesManager.getInstance(context)
+                                                            .getCopyOTPOnAutofill()
+                                                    ) {
+                                                        val otp = it.getOTP()
+                                                        if (otp.second != null) {
+                                                            otp.first?.let { otpCode ->
+                                                                context.copyToClipboard(
+                                                                    otpCode,
+                                                                    isSensitive = true
+                                                                )
+                                                            }
                                                         }
                                                     }
+                                                    replyAutofill(it.label, it.username, it.password)
                                                 }
-                                                replyAutofill(it.label, it.username, it.password)
                                             }
                                             ?: NoContentText()
                                     } else {
@@ -247,7 +263,8 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()) && it.editable)
                                                     navController.navigate("${NCPScreen.PasswordEdit.name}/${it.id}")
                                             },
-                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
+                                            shouldShowIcon = shouldShowIcon,
+                                            getFaviconServiceRequest = { passwordsViewModel.getFaviconServiceRequest(it) },
                                         )
                                     }
                                 }
@@ -284,7 +301,8 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()) && it.editable)
                                                     navController.navigate("${NCPScreen.PasswordEdit.name}/${it.id}")
                                             },
-                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
+                                            shouldShowIcon = shouldShowIcon,
+                                            getFaviconServiceRequest = { passwordsViewModel.getFaviconServiceRequest(it) },
                                         )
                                     }
                                 }
@@ -338,7 +356,8 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()))
                                                     navController.navigate("${NCPScreen.FolderEdit.name}/${it.id}")
                                             },
-                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
+                                            shouldShowIcon = shouldShowIcon,
+                                            getFaviconServiceRequest = { passwordsViewModel.getFaviconServiceRequest(it) },
                                         )
                                     }
                                 }
@@ -374,7 +393,8 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()) && it.editable)
                                                     navController.navigate("${NCPScreen.PasswordEdit.name}/${it.id}")
                                             },
-                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
+                                            shouldShowIcon = shouldShowIcon,
+                                            getFaviconServiceRequest = { passwordsViewModel.getFaviconServiceRequest(it) },
                                             updatePassword = updatePassword
                                         )
                                     }
@@ -438,7 +458,8 @@ fun NCPNavHost(
                                                 if (sessionOpen && (autofillData == null || autofillData.isSave()))
                                                     navController.navigate("${NCPScreen.FolderEdit.name}/${it.id}")
                                             },
-                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
+                                            shouldShowIcon = shouldShowIcon,
+                                            getFaviconServiceRequest = { passwordsViewModel.getFaviconServiceRequest(it) },
                                         )
                                     }
                                 }
@@ -647,7 +668,9 @@ fun NCPNavHost(
                                     },
                                     isUpdating = isUpdating,
                                     autofillData = autofillData,
-                                    onGeneratePassword = passwordsViewModel::generatePassword
+                                    onGeneratePassword = { strength, includeDigits, includeSymbols ->
+                                        passwordsViewModel.generatePassword(strength, includeDigits, includeSymbols)
+                                    }
                                 )
                             }
                         }
@@ -828,7 +851,8 @@ fun NCPNavHost(
                                         MixedLazyColumn(
                                             passwords = trashedPasswordList,
                                             onPasswordClick = onPasswordClick,
-                                            getFaviconServiceRequest = passwordsViewModel::getFaviconServiceRequest,
+                                            shouldShowIcon = shouldShowIcon,
+                                            getFaviconServiceRequest = { passwordsViewModel.getFaviconServiceRequest(it) },
                                         )
                                     }
                                 }

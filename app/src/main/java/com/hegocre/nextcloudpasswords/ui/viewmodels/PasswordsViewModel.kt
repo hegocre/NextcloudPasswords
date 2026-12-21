@@ -33,6 +33,7 @@ import com.hegocre.nextcloudpasswords.utils.ListDecryptionState
 import com.hegocre.nextcloudpasswords.utils.OkHttpRequest
 import com.hegocre.nextcloudpasswords.utils.PreferencesManager
 import com.hegocre.nextcloudpasswords.utils.extractDomain
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -223,7 +224,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PasswordCounts())
 
-    private val _visiblePassword = MutableStateFlow<Pair<Password, List<String>>?>(null)
+    private val _visiblePassword = MutableStateFlow<String?>(null)
     val visiblePassword
         get() = _visiblePassword.asStateFlow()
 
@@ -274,6 +275,8 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (_: OkHttpRequest.Companion.LocalNetworkAccessPermissionRequiredException) {
                 _showLocalNetworkAccessDialog.emit(true)
                 _showSessionOpenError.emit(true)
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
             }
             catch (ex: Exception) {
                 when (ex) {
@@ -341,12 +344,19 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     fun createPassword(newPassword: NewPassword): Deferred<Boolean> {
         return viewModelScope.async {
             _isUpdating.value = true
-            if (!apiController.createPassword(newPassword)) {
-                _isUpdating.value = false
+            try {
+                if (!apiController.createPassword(newPassword)) {
+                    _isUpdating.value = false
+                    return@async false
+                }
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
+            } catch (_: Exception) {
                 return@async false
+            } finally {
+                _isUpdating.value = false
             }
             sync()
-            _isUpdating.value = false
             true
         }
     }
@@ -354,27 +364,42 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     fun updatePassword(updatedPassword: UpdatedPassword): Deferred<Boolean> {
         return viewModelScope.async {
             _isUpdating.value = true
-            if (!apiController.updatePassword(updatedPassword)) {
-                _isUpdating.value = false
+            try {
+                if (!apiController.updatePassword(updatedPassword)) {
+                    _isUpdating.value = false
+                    return@async false
+                }
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
+            } catch (_: Exception) {
                 return@async false
+            } finally {
+                _isUpdating.value = false
             }
             sync()
-            _isUpdating.value = false
             true
         }
     }
 
     fun deletePassword(deletedPassword: DeletedPassword): Deferred<Boolean> {
         return viewModelScope.async {
-            _isUpdating.value = true
             _isRefreshing.emit(true)
-            if (!apiController.deletePassword(deletedPassword)) {
-                _isUpdating.value = false
+            _isUpdating.value = true
+            try {
+                if (!apiController.deletePassword(deletedPassword)) {
+                    _isUpdating.value = false
+                    _isRefreshing.emit(false)
+                    return@async false
+                }
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
+            } catch (_: Exception) {
                 _isRefreshing.emit(false)
                 return@async false
+            } finally {
+                _isUpdating.value = false
             }
             sync()
-            _isUpdating.value = false
             true
         }
     }
@@ -383,13 +408,21 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         return viewModelScope.async {
             _isRefreshing.emit(true)
             _isUpdating.value = true
-            if (!apiController.restorePassword(deletedPassword)) {
-                _isUpdating.value = false
+            try {
+                if (!apiController.restorePassword(deletedPassword)) {
+                    _isUpdating.value = false
+                    _isRefreshing.emit(false)
+                    return@async false
+                }
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
+            } catch (_: Exception) {
                 _isRefreshing.emit(false)
                 return@async false
+            } finally {
+                _isUpdating.value = false
             }
             sync()
-            _isUpdating.value = false
             true
         }
     }
@@ -398,19 +431,32 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         strength: Int, includeDigits: Boolean, includeSymbols: Boolean
     ): Deferred<String?> {
         return viewModelScope.async {
-            return@async apiController.generatePassword(strength, includeDigits, includeSymbols)
+            return@async try {
+                apiController.generatePassword(strength, includeDigits, includeSymbols)
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
+            } catch (_: Exception) {
+                null
+            }
         }
     }
 
     fun createFolder(newFolder: NewFolder): Deferred<Boolean> {
         return viewModelScope.async {
             _isUpdating.value = true
-            if (!apiController.createFolder(newFolder)) {
-                _isUpdating.value = false
+            try {
+                if (!apiController.createFolder(newFolder)) {
+                    _isUpdating.value = false
+                    return@async false
+                }
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
+            } catch (_: Exception) {
                 return@async false
+            } finally {
+                _isUpdating.value = false
             }
             sync()
-            _isUpdating.value = false
             true
         }
     }
@@ -418,12 +464,19 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     fun updateFolder(updatedFolder: UpdatedFolder): Deferred<Boolean> {
         return viewModelScope.async {
             _isUpdating.value = true
-            if (!apiController.updateFolder(updatedFolder)) {
-                _isUpdating.value = false
+            try {
+                if (!apiController.updateFolder(updatedFolder)) {
+                    _isUpdating.value = false
+                    return@async false
+                }
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
+            } catch (_: Exception) {
                 return@async false
+            } finally {
+                _isUpdating.value = false
             }
             sync()
-            _isUpdating.value = false
             true
         }
     }
@@ -431,12 +484,19 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     fun deleteFolder(deletedFolder: DeletedFolder): Deferred<Boolean> {
         return viewModelScope.async {
             _isUpdating.value = true
-            if (!apiController.deleteFolder(deletedFolder)) {
-                _isUpdating.value = false
+            try {
+                if (!apiController.deleteFolder(deletedFolder)) {
+                    _isUpdating.value = false
+                    return@async false
+                }
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
+            } catch (_: Exception) {
                 return@async false
+            } finally {
+                _isUpdating.value = false
             }
             sync()
-            _isUpdating.value = false
             true
         }
     }
@@ -462,6 +522,8 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
                 if (!apiController.keepAlive()) {
                     openSession(masterPassword.value)
                 }
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
             } catch (ex: Exception) {
                 _showSessionOpenError.emit(true)
                 ex.printStackTrace()
@@ -474,7 +536,9 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     override fun onCleared() {
-        application.unregisterReceiver(screenOffReceiver)
+        try {
+            application.unregisterReceiver(screenOffReceiver)
+        } catch (_: IllegalArgumentException) { }
     }
 
     companion object {

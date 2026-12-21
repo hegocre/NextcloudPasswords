@@ -96,7 +96,7 @@ fun NCPSearchTopBar(
     scrollBehavior: TopAppBarScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(
         rememberTopAppBarState()
     ),
-    getAvatarServiceRequest: (() -> Pair<String, Server>),
+    getAvatarServiceRequest: () -> Pair<String, Server>,
     searchQueryState: TextFieldState = rememberTextFieldState(),
     autofillData: AutofillData? = null,
     onTrashedPasswordsClick: () -> Unit = {},
