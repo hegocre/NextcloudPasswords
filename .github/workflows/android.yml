@@ -37,14 +37,15 @@ jobs:
           name: app-universal-debug.apk
           path: app/build/outputs/apk/debug/app-universal-debug.apk
 
-  # Instrumented tests are slow (emulator boot + on-device run), so they
-  # only gate pull requests. Pushes to main get the fast build + unit
-  # test job above as post-merge verification.
   instrumented-tests:
     name: Instrumented tests (emulator)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+
+    strategy:
+      matrix:
+        api-level: [ 24, 29, 36 ]
 
     steps:
       - uses: actions/checkout@v7
@@ -54,20 +55,37 @@ jobs:
           java-version: '17'
           distribution: 'zulu'
       - name: Enable KVM
-        shell: bash
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
-          sudo udevadm trigger
-          sudo chmod 666 /dev/kvm || true
-      - name: Run instrumented tests on emulator
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Gradle cache
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: AVD cache
+        uses: actions/cache@v5
+        id: avd-cache
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ matrix.api-level }}
+      - name: create AVD and generate snapshot for caching
+        if: steps.avd-cache.outputs.cache-hit != 'true'
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 36
-          target: google_apis
-          arch: x86_64
-          profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot-save -noaudio
+          api-level: ${{ matrix.api-level }}
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Generated AVD snapshot for caching."
+      - name: run tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api-level }}
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: true
           script: ./gradlew :app:connectedDebugAndroidTest
       - name: Upload instrumented test reports
