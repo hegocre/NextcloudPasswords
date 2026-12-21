@@ -120,7 +120,7 @@ fun NCPSearchTopBar(
                             username = username,
                             serverAddress = serverAddress,
                             userAvatar = { size ->
-                                val (url, server) = remember { getAvatarServiceRequest() }
+                                val (url, server) = getAvatarServiceRequest()
 
                                 RemoteIcon(
                                     url = url,

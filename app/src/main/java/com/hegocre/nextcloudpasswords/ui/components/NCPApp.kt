@@ -157,37 +157,39 @@ fun NextcloudPasswordsApp(
         val screenBackgroundColor = if (isListScreen) MaterialTheme.colorScheme.surfaceContainer
         else MaterialTheme.colorScheme.surface
 
-        val addElementButton: @Composable (menuBelowButton: Boolean) -> Unit = { menuBelowButton ->
-            AnimatedVisibility(
-                visible = currentScreen != NCPScreen.PasswordEdit &&
-                        currentScreen != NCPScreen.FolderEdit && sessionOpen
-                        && currentScreen != NCPScreen.TrashedPasswords,
-                enter = scaleIn(),
-                exit = scaleOut(),
-            ) {
-                AddElementButton(
-                    onPasswordAdd = {
-                        showPasswordDetails.value = false
-                        navController.navigate("${NCPScreen.PasswordEdit.name}/none")
-                    },
-                    onFolderAdd = if (autofillData is AutofillData.IsSave) null else {
-                        {
+        val addElementButton: @Composable (menuBelowButton: Boolean) -> Unit = remember(currentScreen, sessionOpen, autofillData) {
+            { menuBelowButton ->
+                AnimatedVisibility(
+                    visible = currentScreen != NCPScreen.PasswordEdit &&
+                            currentScreen != NCPScreen.FolderEdit && sessionOpen
+                            && currentScreen != NCPScreen.TrashedPasswords,
+                    enter = scaleIn(),
+                    exit = scaleOut(),
+                ) {
+                    AddElementButton(
+                        onPasswordAdd = {
                             showPasswordDetails.value = false
-                            navController.navigate("${NCPScreen.FolderEdit.name}/none")
-                        }
-                    },
-                    menuBelowButton = menuBelowButton,
-                    modifier = if (menuBelowButton) Modifier else Modifier.windowInsetsPadding(
-                        WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+                            navController.navigate("${NCPScreen.PasswordEdit.name}/none")
+                        },
+                        onFolderAdd = if (autofillData is AutofillData.IsSave) null else {
+                            {
+                                showPasswordDetails.value = false
+                                navController.navigate("${NCPScreen.FolderEdit.name}/none")
+                            }
+                        },
+                        menuBelowButton = menuBelowButton,
+                        modifier = if (menuBelowButton) Modifier else Modifier.windowInsetsPadding(
+                            WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
+                        )
                     )
-                )
+                }
             }
         }
 
         NCPNavigationSuite(
-            allScreens = NCPScreen.entries.filter {
+            allScreens = remember (showOTPTab) { NCPScreen.entries.filter {
                 !it.hidden && !(it.name == NCPScreen.OTP.name && !showOTPTab)
-            },
+            } },
             currentScreen = currentScreen,
             onScreenSelected = { screen -> navController.navigateToTopLevelScreen(screen) },
             showNavigation = (autofillData == null || autofillData is AutofillData.ChoosePwd)

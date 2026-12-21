@@ -97,42 +97,56 @@ fun NCPNavHost(
     val filteredFolderList = vaultLists.folders
 
     val baseFolderName = stringResource(R.string.top_level_folder_name)
-    val onPasswordClick: (Password) -> Unit = { password ->
-        when (autofillData) {
-            is AutofillData.ChoosePwd if replyAutofill != null -> {
-                if (PreferencesManager.getInstance(context).getCopyOTPOnAutofill()) {
-                    val otp = password.getOTP()
-                    if (otp.second != null) {
-                        otp.first?.let { otpCode ->
-                            context.copyToClipboard(otpCode, isSensitive = true)
+    val onPasswordClick: (Password) -> Unit = remember(
+        autofillData,
+        replyAutofill,
+        sessionOpen,
+        folders,
+        baseFolderName,
+        openPasswordDetails,
+        navController
+    ) {
+        { password ->
+            when (autofillData) {
+                is AutofillData.ChoosePwd if replyAutofill != null -> {
+                    if (PreferencesManager.getInstance(context).getCopyOTPOnAutofill()) {
+                        val otp = password.getOTP()
+                        if (otp.second != null) {
+                            otp.first?.let { otpCode ->
+                                context.copyToClipboard(otpCode, isSensitive = true)
+                            }
                         }
                     }
+                    replyAutofill(password.label, password.username, password.password)
                 }
-                replyAutofill(password.label, password.username, password.password)
-            }
-            is AutofillData.Save, is AutofillData.SaveAutofill -> {
-                if (sessionOpen && password.editable)
-                    navController.navigate("${NCPScreen.PasswordEdit.name}/${password.id}")
-            }
-            else -> {
-                val folderPath = mutableListOf<String>()
-                var nextFolderUuid = password.folder
-                while (nextFolderUuid != FoldersApi.DEFAULT_FOLDER_UUID) {
-                    val nextFolder =
-                        folders.find { it.id == nextFolderUuid }
-                    nextFolder?.label?.let {
-                        folderPath.add(it)
+
+                is AutofillData.Save, is AutofillData.SaveAutofill -> {
+                    if (sessionOpen && password.editable)
+                        navController.navigate("${NCPScreen.PasswordEdit.name}/${password.id}")
+                }
+
+                else -> {
+                    val folderPath = mutableListOf<String>()
+                    var nextFolderUuid = password.folder
+                    while (nextFolderUuid != FoldersApi.DEFAULT_FOLDER_UUID) {
+                        val nextFolder =
+                            folders.find { it.id == nextFolderUuid }
+                        nextFolder?.label?.let {
+                            folderPath.add(it)
+                        }
+                        nextFolderUuid = nextFolder?.parent ?: FoldersApi.DEFAULT_FOLDER_UUID
                     }
-                    nextFolderUuid = nextFolder?.parent ?: FoldersApi.DEFAULT_FOLDER_UUID
+                    folderPath.add(baseFolderName)
+                    openPasswordDetails(password, folderPath.toList())
                 }
-                folderPath.add(baseFolderName)
-                openPasswordDetails(password, folderPath.toList())
             }
         }
     }
 
-    val onFolderClick: (Folder) -> Unit = { folder ->
-        navController.navigate("${NCPScreen.Folders.name}/${folder.id}")
+    val onFolderClick: (Folder) -> Unit = remember(navController) {
+        { folder ->
+            navController.navigate("${NCPScreen.Folders.name}/${folder.id}")
+        }
     }
 
     val userStartDestination by PreferencesManager.getInstance(context).getStartScreen()
@@ -216,8 +230,9 @@ fun NCPNavHost(
                                     isRefreshing = isRefreshing,
                                     onRefresh = { passwordsViewModel.sync() },
                                 ) {
+                                    var hasNavigated by rememberSaveable { mutableStateOf(false) }
+                                    var hasShownToast by rememberSaveable { mutableStateOf(false) }
                                     if (filteredPasswordList.isEmpty()) {
-                                        var hasNavigated by rememberSaveable { mutableStateOf(false) }
                                         if (!hasNavigated && sessionOpen && autofillData != null && autofillData.isSave()) {
                                             LaunchedEffect(Unit) {
                                                 hasNavigated = true
@@ -226,7 +241,6 @@ fun NCPNavHost(
                                         }
                                         if (vaultLists.isSearching) NoResultsText() else NoContentText()
                                     } else {
-                                        var hasShownToast by rememberSaveable { mutableStateOf(false) }
                                         if (!hasShownToast && autofillData?.isSave() == true) {
                                             LaunchedEffect(Unit) {
                                                 hasShownToast = true

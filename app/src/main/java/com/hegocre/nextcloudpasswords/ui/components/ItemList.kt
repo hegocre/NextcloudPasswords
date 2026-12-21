@@ -245,7 +245,13 @@ fun PasswordRow(
         leadingContent = if (shouldShowIcon) {
             {
                 getFaviconServiceRequest?.let { faviconServiceRequest ->
-                    val (url, server) = remember (password.url) { faviconServiceRequest(password.url.ifBlank { password.label }) }
+                    val (url, server) = remember (
+                        password.url,
+                        password.label,
+                        faviconServiceRequest
+                    ) {
+                        faviconServiceRequest(password.url.ifBlank { password.label })
+                    }
                     RemoteIcon(
                         url = url,
                         server = server,
@@ -274,22 +280,20 @@ fun PasswordOTPRow(
 ) {
     val context = LocalContext.current
 
-    val customFields by remember(password.customFields) {
-        mutableStateOf(
-            try {
-                if (password.customFields.isNotBlank()) {
-                    Json.decodeFromString<List<CustomField>>(password.customFields)
-                } else {
-                    listOf()
-                }
-            } catch (_: Exception) {
+    val customFields = remember(password.customFields) {
+        try {
+            if (password.customFields.isNotBlank()) {
+                Json.decodeFromString<List<CustomField>>(password.customFields)
+            } else {
                 listOf()
             }
-        )
+        } catch (_: Exception) {
+            listOf()
+        }
     }
 
-    val customFieldOtp by remember {
-        mutableStateOf(customFields.find { it.label == OTP.CUSTOM_FIELD_LABEL })
+    val customFieldOtp = remember(customFields) {
+        customFields.find { it.label == OTP.CUSTOM_FIELD_LABEL }
     }
 
     customFieldOtp?.let { otpField ->
