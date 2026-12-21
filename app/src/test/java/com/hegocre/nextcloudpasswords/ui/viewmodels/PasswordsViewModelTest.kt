@@ -174,4 +174,17 @@ class PasswordsViewModelTest {
         assertEquals(2, counts.total)
         assertEquals(0, counts.otp)
     }
+
+    @Test
+    fun vaultLists_defaultConstructor_hasExpectedInitialState() {
+        val defaultVault = PasswordsViewModel.VaultLists()
+
+        assertEquals(emptyList<Password>(), defaultVault.passwords)
+        assertEquals(emptyList<Password>(), defaultVault.favorites)
+        assertEquals(emptyList<Password>(), defaultVault.otp)
+        assertEquals(emptyList<Password>(), defaultVault.trashed)
+        assertEquals(emptyList<com.hegocre.nextcloudpasswords.data.folder.Folder>(), defaultVault.folders)
+        assertEquals(false, defaultVault.isSearching)
+        assertEquals(true, defaultVault.isLoading)
+    }
 }

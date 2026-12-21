@@ -6,6 +6,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.hegocre.nextcloudpasswords.data.password.Password
 import com.hegocre.nextcloudpasswords.databases.AppDatabase
 import com.hegocre.nextcloudpasswords.databases.passworddatabase.PasswordDatabaseDao
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -72,8 +73,7 @@ class PasswordDatabaseTest {
 
         passwordDatabaseDao.insertPassword(password)
 
-        passwordDatabaseDao.fetchAllPasswords().value?.let {
-            assertEquals(it, listOf(password))
-        }
+        val passwords = passwordDatabaseDao.fetchAllPasswords().first()
+        assertEquals(listOf(password), passwords)
     }
 }

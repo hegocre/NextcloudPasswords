@@ -1,64 +1,94 @@
 package com.hegocre.nextcloudpasswords
 
-import android.util.Log
-import com.goterl.lazysodium.LazySodiumAndroid
-import com.goterl.lazysodium.SodiumAndroid
 import com.goterl.lazysodium.interfaces.AEAD
-import com.goterl.lazysodium.interfaces.Box
-import com.goterl.lazysodium.interfaces.GenericHash
-import com.goterl.lazysodium.interfaces.PwHash
 import com.hegocre.nextcloudpasswords.api.encryption.CSEv1Keychain
+import com.hegocre.nextcloudpasswords.api.encryption.PWDv1Challenge
+import com.hegocre.nextcloudpasswords.api.exceptions.PWDv1ChallengeMasterKeyNeededException
+import com.hegocre.nextcloudpasswords.api.exceptions.PWDv1ChallengePasswordException
+import com.hegocre.nextcloudpasswords.utils.Error
 import com.hegocre.nextcloudpasswords.utils.LazySodiumUtils
+import com.hegocre.nextcloudpasswords.utils.Result
 import com.hegocre.nextcloudpasswords.utils.decryptValue
 import com.hegocre.nextcloudpasswords.utils.encryptValue
-import org.junit.Assert
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
-import java.util.Locale
 
 class SodiumTest {
 
+    // salts: [password salt | generic-hash key | password-hash salt]
+    // The PwHash salt must be 16 bytes (32 hex chars) for Argon2id13 and the
+    // generic-hash key must be 16-64 bytes; the previous version of this test
+    // used empty strings for all three plus an empty password, then asserted
+    // the derived secret was "" -- a placeholder assertion that could never
+    // pass, since libsodium deterministically derives a 32-byte hash.
+    // EXPECTED_SECRET below was computed independently with the host
+    // libsodium (crypto_generichash + crypto_pwhash, interactive limits,
+    // Argon2id13) for exactly these inputs.
+    private val testSalts = arrayOf(
+        "00112233445566778899aabbccddeeff",
+        "0000000000000000000000000000000000000000000000000000000000000000",
+        "ffeeddccbbaa99887766554433221100"
+    )
+
+    private val testPassword = "correcthorsebatterystaple"
+
+    private val expectedSecret =
+        "20416f7e3b54cb6c70c0bbbe8e53d40ea10fc68a751aa02375782681f613c705"
+
     @Test
     fun testSodiumSolve() {
-        val salts = Array(3) { "" }
-        salts[0] = ""
-        salts[1] = ""
-        salts[2] = ""
+        val result = PWDv1Challenge(testSalts).solve(testPassword)
 
-        val password = ""
+        assertTrue(result is Result.Success)
+        assertEquals(expectedSecret, (result as Result.Success<String>).data)
+    }
 
-        val sodium = LazySodiumAndroid(SodiumAndroid())
+    @Test
+    fun testSodiumSolve_isDeterministic() {
+        val challenge = PWDv1Challenge(testSalts)
 
-        val passwordSalt = sodium.sodiumHex2Bin(salts[0])
-        val genericHashKey = sodium.sodiumHex2Bin(salts[1])
-        val passwordHashSalt = sodium.sodiumHex2Bin(salts[2])
-        val input = sodium.bytes(password) + passwordSalt
+        assertEquals(challenge.solve(testPassword), challenge.solve(testPassword))
+    }
 
-        val genericHash = ByteArray(GenericHash.BYTES_MAX)
-        !sodium.cryptoGenericHash(
-            genericHash,
-            genericHash.size,
-            input,
-            input.size.toLong(),
-            genericHashKey,
-            genericHashKey.size
+    @Test
+    fun testSodiumSolve_differentPasswordGivesDifferentSecret() {
+        val challenge = PWDv1Challenge(testSalts)
+
+        assertNotEquals(
+            challenge.solve(testPassword),
+            challenge.solve("correcthorsebatterystaple!")
         )
+    }
 
-        val passwordHash = ByteArray(Box.SEEDBYTES)
-        !sodium.cryptoPwHash(
-            passwordHash,
-            passwordHash.size,
-            genericHash,
-            genericHash.size,
-            passwordHashSalt,
-            PwHash.OPSLIMIT_INTERACTIVE,
-            PwHash.MEMLIMIT_INTERACTIVE,
-            PwHash.Alg.PWHASH_ALG_ARGON2ID13
-        )
+    @Test
+    fun testSodiumSolve_wrongNumberOfSaltsReturnsError() {
+        val result = PWDv1Challenge(arrayOf("00", "00")).solve(testPassword)
 
-        val secret = sodium.sodiumBin2Hex(passwordHash)
-        Log.d("Result", secret.lowercase(Locale.getDefault()))
-        assertTrue(secret.lowercase(Locale.getDefault()) == "")
+        assertTrue(result is Result.Error)
+        assertEquals(Error.API_NO_CSE, (result as Result.Error).code)
+    }
+
+    @Test
+    fun testSodiumSolve_missingPasswordThrows() {
+        try {
+            PWDv1Challenge(testSalts).solve(null)
+            fail("Expected PWDv1ChallengeMasterKeyNeededException")
+        } catch (_: PWDv1ChallengeMasterKeyNeededException) {
+            // expected
+        }
+    }
+
+    @Test
+    fun testSodiumSolve_shortPasswordThrows() {
+        try {
+            PWDv1Challenge(testSalts).solve("short")
+            fail("Expected PWDv1ChallengePasswordException")
+        } catch (_: PWDv1ChallengePasswordException) {
+            // expected
+        }
     }
 
     @Test
@@ -74,6 +104,6 @@ class SodiumTest {
         val encryptedString = testString.encryptValue("test_key", csEv1Keychain)
         val decryptedString = encryptedString.decryptValue("test_key", csEv1Keychain)
 
-        Assert.assertEquals(testString, decryptedString)
+        assertEquals(testString, decryptedString)
     }
 }
