@@ -146,6 +146,12 @@
     <string name="copy_otp_preference_title">TOTP kopieren</string>
     <string name="copy_otp_preference_subtitle">Kopieren Sie den aktuellen Code beim automatischen Ausfüllen eines Passworts mit zeitbasiertem OTP</string>
     <string name="ignored_apps_preference_title">Ignorierte Apps</string>
+    <string name="ignored_apps_preference_subtitle_empty">Automatisches Ausfüllen wird in allen Apps angezeigt</string>
+    <plurals name="ignored_apps_preference_subtitle">
+        <item quantity="one">Automatisches Ausfüllen ist in %d App ausgeblendet</item>
+        <item quantity="other">Automatisches Ausfüllen ist in %d Apps ausgeblendet</item>
+    </plurals>
+    <string name="search_apps">Apps suchen</string>
     <string name="error_invalid_otp_url">Ungültige OTP-URL</string>
     <string name="error_invalid_otp_type">Ungültige OTP-Typ</string>
     <string name="error_missing_secret">Benötigter \'secret\' Parameter fehlt </string>
@@ -181,4 +187,6 @@
     <string name="restore_password">Passwort wiederherstellen</string>
     <string name="permanently_delete_password">Passwort dauerhaft löschen</string>
     <string name="action_restore">Wiederherstellen</string>
+    <string name="error_could_not_delete_password">Passwort konnte nicht gelöscht werden</string>
+    <string name="error_could_not_restore_password">Passwort konnte nicht wiederhergestellt werden</string>
 </resources>
