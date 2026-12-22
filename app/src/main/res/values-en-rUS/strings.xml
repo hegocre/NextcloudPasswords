@@ -29,6 +29,9 @@
     <string name="preferences_category_autofill_service">Autofill service</string>
     <string name="action_save">Save</string>
     <string name="action_edit_password">Edit password</string>
+    <string name="action_close_password_details">Close password details</string>
+    <string name="action_search_with_count">Search (%1$d)</string>
+    <string name="action_search_in_place_with_count">Search in %1$s (%2$d)</string>
     <string name="password_folder_attr_label">Label</string>
     <string name="custom_field_label">Label</string>
     <string name="password_attr_username">Username</string>
@@ -142,6 +145,13 @@
     <string name="dialog_local_network_permission_message">The instance you are trying to access is on your local network. Starting from Android 17, you need to grant permission to the this app to access it. Do you want to proceed?</string>
     <string name="copy_otp_preference_title">Copy TOTP</string>
     <string name="copy_otp_preference_subtitle">Copy the current code when autofilling a password with Time-Based OTP</string>
+    <string name="ignored_apps_preference_title">Ignored apps</string>
+    <string name="ignored_apps_preference_subtitle_empty">Autofill is shown in all apps</string>
+    <plurals name="ignored_apps_preference_subtitle">
+        <item quantity="one">Autofill is hidden in %d app</item>
+        <item quantity="other">Autofill is hidden in %d apps</item>
+    </plurals>
+    <string name="search_apps">Search apps</string>
     <string name="error_invalid_otp_url">Invalid OTP URL</string>
     <string name="error_invalid_otp_type">Invalid OTP type</string>
     <string name="error_missing_secret">Missing required \'secret\' parameter </string>
@@ -177,4 +187,6 @@
     <string name="restore_password">Restore password</string>
     <string name="permanently_delete_password">Permanently delete password</string>
     <string name="action_restore">Restore</string>
+    <string name="error_could_not_delete_password">Could not delete password</string>
+    <string name="error_could_not_restore_password">Could not restore password</string>
 </resources>
