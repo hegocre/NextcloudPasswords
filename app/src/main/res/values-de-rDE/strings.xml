@@ -145,6 +145,7 @@
     <string name="dialog_local_network_permission_message">Die Instanz, auf die Sie zugreifen möchten, ist in Ihrem lokalen Netzwerk. Beginnend mit Android 17 müssen Sie der App Berechtigungen erteilen, um darauf zuzugreifen. Möchten Sie fortfahren?</string>
     <string name="copy_otp_preference_title">TOTP kopieren</string>
     <string name="copy_otp_preference_subtitle">Kopieren Sie den aktuellen Code beim automatischen Ausfüllen eines Passworts mit zeitbasiertem OTP</string>
+    <string name="ignored_apps_preference_title">Ignorierte Apps</string>
     <string name="error_invalid_otp_url">Ungültige OTP-URL</string>
     <string name="error_invalid_otp_type">Ungültige OTP-Typ</string>
     <string name="error_missing_secret">Benötigter \'secret\' Parameter fehlt </string>
