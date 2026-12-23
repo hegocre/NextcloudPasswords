@@ -197,6 +197,7 @@ fun PasswordRow(
     getFaviconServiceRequest: ((String) -> Pair<String, Server>)? = null,
 ) {
     ListItem(
+        verticalAlignment = CenterVertically,
         modifier = modifier
             .combinedClickable(
                 onClick = {
@@ -317,6 +318,7 @@ fun PasswordOTPRow(
                 }
 
                 ListItem(
+                    verticalAlignment = CenterVertically,
                     content = {
                         Text(
                             text = "${password.label} (${password.username})",
@@ -505,6 +507,7 @@ fun FolderRow(
     containerColor: Color? = null
 ) {
     ListItem(
+        verticalAlignment = CenterVertically,
         leadingContent = {
             Image(
                 imageVector = Icons.Filled.Folder,
@@ -712,7 +715,49 @@ fun PasswordRowPreview() {
                 created = 0,
                 updated = 0
             ),
-            shouldShowIcon = true
+            shouldShowIcon = false
+        )
+    }
+}
+
+@Preview
+@Composable
+fun PasswordOTPRowPreview() {
+    NextcloudPasswordsTheme {
+        PasswordOTPRow(
+            password = Password(
+                id = "",
+                label = "Nextcloud Cloud Hosting",
+                username = "john_doe@nextcloud.example",
+                password = "secret_value",
+                url = "https://nextcloud.com/",
+                notes = "",
+                customFields = Json.encodeToString(listOf(CustomField(
+                    label = OTP.CUSTOM_FIELD_LABEL,
+                    type = CustomField.TYPE_DATA,
+                    value = Json.encodeToString(OTP(secret = "ABABABABBABABABABABABABABBABA"))
+                ))),
+                status = 0,
+                statusCode = "GOOD",
+                hash = "",
+                folder = "",
+                revision = "",
+                share = null,
+                shared = false,
+                cseType = "",
+                cseKey = "",
+                sseType = "",
+                client = "",
+                hidden = false,
+                trashed = false,
+                favorite = true,
+                editable = true,
+                edited = 0,
+                created = 0,
+                updated = 0
+            ),
+            shouldShowIcon = false,
+            updatePassword = { _, _, _, _ -> }
         )
     }
 }

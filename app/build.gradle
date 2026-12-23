@@ -22,7 +22,7 @@ android {
         }
     }
 
-    def vCode = 56
+    def vCode = 57
     def vName = "1.3.0"
 
     defaultConfig {
