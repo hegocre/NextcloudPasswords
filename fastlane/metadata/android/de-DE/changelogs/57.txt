@@ -1,0 +1,6 @@
+Die App wurde neu gestaltet und folgt nun den "Material 3 Expressive"-Richtlinien (@oto-macenauer)
+- Ausgeschlossene Apps zur automatischen Ausfüllfunktion hinzugefügt (@pschu13r)
+- Unterstützung für gelöschte Passwörter implementiert
+- Registerkarte "OTP" hinzugefügt, um 2FA-Codes schnell zu finden
+- Zahlreiche Leistungsverbesserungen und Fehlerbehebungen
+- Übersetzungen in über 25 Sprachen enthalten (bitte eventuelle Fehler melden!)
