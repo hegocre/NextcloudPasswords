@@ -1010,7 +1010,8 @@ fun InputPasscodeDialog(
 
                 TextButton(
                     onClick = {
-                        if (passcodeTextStatus.text.length < 4 || passcodeTextStatus.text.toString().toIntOrNull() == null) {
+                        // Not parsed as Int: a code may have 16 digits, and the field only takes digits
+                        if (passcodeTextStatus.text.length < 4) {
                             showEmptyError = true
                         } else {
                             onInputPasscode(passcodeTextStatus.text.toString())
