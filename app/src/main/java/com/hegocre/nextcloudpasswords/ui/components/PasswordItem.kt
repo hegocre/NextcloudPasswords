@@ -31,7 +31,9 @@ import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.RestoreFromTrash
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.twotone.AccountCircle
 import androidx.compose.material.icons.twotone.AlternateEmail
@@ -80,6 +82,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavHostController
 import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.FoldersApi
@@ -95,7 +98,10 @@ import com.hegocre.nextcloudpasswords.ui.theme.favoriteColor
 import com.hegocre.nextcloudpasswords.ui.viewmodels.PasswordsViewModel
 import com.hegocre.nextcloudpasswords.data.otp.OTP
 import com.hegocre.nextcloudpasswords.data.otp.OTP.Companion.formatOtp
+import com.hegocre.nextcloudpasswords.data.share.Share
+import com.hegocre.nextcloudpasswords.data.share.ShareUser
 import com.hegocre.nextcloudpasswords.utils.common.copyToClipboard
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -139,7 +145,7 @@ fun PasswordDetailsHost(
                 keychain = keychain,
                 sessionOpen = sessionOpen,
                 navController = navController,
-                visiblePassword = visiblePassword,
+                visiblePasswordId = visiblePassword,
                 onDismiss = onDismiss,
                 modifier = contentModifier
             )
@@ -157,7 +163,7 @@ fun PasswordDetailsHost(
                 keychain = keychain,
                 sessionOpen = sessionOpen,
                 navController = navController,
-                visiblePassword = visiblePassword,
+                visiblePasswordId = visiblePassword,
                 onDismiss = {
                     coroutineScope.launch {
                         modalSheetState.hide()
@@ -179,7 +185,7 @@ fun PasswordDetailsContent(
     keychain: CSEv1Keychain?,
     sessionOpen: Boolean,
     navController: NavHostController,
-    visiblePassword: String?,
+    visiblePasswordId: String?,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -188,14 +194,16 @@ fun PasswordDetailsContent(
     if (passwordsDecryptionState.isLoading || folderDecryptionState.isLoading) return
     val passwords = passwordsDecryptionState.decryptedList
     val folders = folderDecryptionState.decryptedList
+    val shares by passwordsViewModel.shares.collectAsState()
+    val serverSettings by passwordsViewModel.serverSettings.collectAsState()
 
-    val foundPassword = remember(passwords, visiblePassword) {
-        passwords.find { it.id == visiblePassword }
+    val foundPassword = remember(passwords, visiblePasswordId) {
+        passwords.find { it.id == visiblePasswordId }
     }
     if (foundPassword == null) {
-        LaunchedEffect(visiblePassword) {
-            if (visiblePassword != null) {
-                passwordsViewModel.clearVisiblePasswordIf(visiblePassword)
+        LaunchedEffect(visiblePasswordId) {
+            if (visiblePasswordId != null) {
+                passwordsViewModel.clearVisiblePasswordIf(visiblePasswordId)
             }
         }
         return
@@ -216,6 +224,18 @@ fun PasswordDetailsContent(
             add(baseFolderName)
         }
     }
+    // Share info from the owner to this user
+    val shareInfo = remember(shares, foundPassword) {
+        foundPassword.share?.let { shareId -> shares.find { share -> share.id == shareId } }
+    }
+    // Shares from this user to other users
+    val passwordSharesList = remember(shares, foundPassword) {
+        if (foundPassword.shared)
+            shares.filter { it.password == foundPassword.id }
+        else listOf()
+    }
+
+    var showShareDialog by rememberSaveable { mutableStateOf(false) }
 
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -228,6 +248,9 @@ fun PasswordDetailsContent(
         PasswordItemContent(
             password = foundPassword,
             passwordFolderPath = passwordFolderPath,
+            shareInfo = shareInfo,
+            serverSharingEnabled = serverSettings.serverSharingEnabled,
+            serverReSharingEnabled = serverSettings.serverResharingEnabled,
             onEditPassword = if (sessionOpen) {
                 {
                     onDismiss()
@@ -264,6 +287,9 @@ fun PasswordDetailsContent(
                     }
                 }
             } else null,
+            onSharePassword = {
+                showShareDialog = true
+            },
             updatePassword = { updatedPassword, shouldEncrypt, onSuccess, onFailure ->
                 coroutineScope.launch {
                     val updatedPwd = updatedPassword.let {
@@ -282,6 +308,63 @@ fun PasswordDetailsContent(
             },
             modifier = modifier
         )
+
+        if (showShareDialog) {
+            SharePasswordDialog(
+                passwordId = foundPassword.id,
+                cseEnabled = foundPassword.cseType == "CSEv1r1",
+                passwordSharesList = passwordSharesList,
+                editableByDefault = serverSettings.sharingEditableDefault,
+                shareableByDefault = serverSettings.sharingResharingDefault,
+                onCreateShare = { newShare ->
+                    coroutineScope.async {
+                        var cseEnabled = foundPassword.cseType == "CSEv1r1"
+                        if (cseEnabled) {
+                            //Disable password CSE
+                            val updatedPassword = UpdatedPassword(
+                                id = foundPassword.id,
+                                revision = foundPassword.revision,
+                                password = foundPassword.password,
+                                label = foundPassword.label,
+                                username = foundPassword.username,
+                                url = foundPassword.url,
+                                notes = foundPassword.notes,
+                                customFields = foundPassword.customFields,
+                                hash = foundPassword.hash,
+                                cseType = "none",
+                                cseKey = "",
+                                folder = foundPassword.folder,
+                                edited = 0,
+                                hidden = foundPassword.hidden,
+                                favorite = foundPassword.favorite
+                            )
+
+                            cseEnabled = !passwordsViewModel.updatePassword(updatedPassword).await()
+
+                        }
+                        if (cseEnabled)
+                            return@async false
+                        else
+                            return@async passwordsViewModel.createShare(newShare).await()
+                    }
+                },
+                onUpdateShare = { updatedShare ->
+                    passwordsViewModel.updateShare(updatedShare)
+                },
+                onDeleteShare = { deletedShare ->
+                    passwordsViewModel.deleteShare(deletedShare)
+                },
+                getRecipients = { query ->
+                    passwordsViewModel.shareRecipientsList(query)
+                },
+                getAvatarServiceRequest = {
+                    passwordsViewModel.getAvatarServiceRequest(it)
+                },
+                onDismissRequest = {
+                    showShareDialog = false
+                }
+            )
+        }
     }
 }
 
@@ -289,9 +372,13 @@ fun PasswordDetailsContent(
 fun PasswordItemContent(
     password: Password,
     passwordFolderPath: List<String>,
+    shareInfo: Share?,
+    serverSharingEnabled: Boolean,
+    serverReSharingEnabled: Boolean,
     onEditPassword: (() -> Unit)?,
     onDeletePassword: (() -> Unit)?,
     onRestorePassword: (() -> Unit)?,
+    onSharePassword: (() -> Unit)?,
     updatePassword: (updatedPassword: UpdatedPassword, shouldEncrypt: Boolean, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -333,13 +420,13 @@ fun PasswordItemContent(
                 .padding(horizontal = 16.dp),
             verticalAlignment = CenterVertically
         ) {
-            val favoriteInlineContent = mapOf(
+            val passwordTitleInlineContent = mapOf(
                 Pair(
                     "favorite",
                     InlineTextContent(
                         placeholder = Placeholder(
-                            width = LocalTextStyle.current.fontSize,
-                            height = LocalTextStyle.current.fontSize,
+                            width = MaterialTheme.typography.headlineMedium.fontSize,
+                            height = MaterialTheme.typography.headlineMedium.fontSize,
                             placeholderVerticalAlign = PlaceholderVerticalAlign.Center
                         )
                     ) {
@@ -351,6 +438,23 @@ fun PasswordItemContent(
                             tint = MaterialTheme.colorScheme.favoriteColor
                         )
                     }
+                ),
+                Pair(
+                    "shared",
+                    InlineTextContent(
+                        placeholder = Placeholder(
+                            width = MaterialTheme.typography.headlineMedium.fontSize,
+                            height = MaterialTheme.typography.headlineMedium.fontSize,
+                            placeholderVerticalAlign = PlaceholderVerticalAlign.Center
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Groups,
+                            contentDescription = stringResource(
+                                id = R.string.password_attr_shared
+                            ),
+                        )
+                    }
                 )
             )
             Text(
@@ -360,33 +464,50 @@ fun PasswordItemContent(
                         append(" ")
                         appendInlineContent("favorite")
                     }
+                    if (password.shared) {
+                        append(" ")
+                        appendInlineContent("shared")
+                    }
                 },
-                inlineContent = favoriteInlineContent,
+                inlineContent = passwordTitleInlineContent,
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier
                     .padding(bottom = 2.dp)
                     .weight(1f)
             )
-            if (password.editable) {
-                if (password.trashed) {
-                    onRestorePassword?.let {
-                        IconButton(onClick = { showRestorePasswordDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Default.RestoreFromTrash,
-                                contentDescription = stringResource(id = R.string.restore_password),
-                            )
-                        }
+            if (password.trashed) {
+                onRestorePassword?.let {
+                    IconButton(onClick = { showRestorePasswordDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.RestoreFromTrash,
+                            contentDescription = stringResource(id = R.string.restore_password),
+                        )
                     }
+                }
 
-                    onDeletePassword?.let {
-                        IconButton(onClick = { showPermanentlyDeletePasswordDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = stringResource(id = R.string.permanently_delete_password),
-                            )
+                onDeletePassword?.let {
+                    IconButton(onClick = { showPermanentlyDeletePasswordDialog = true }) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = stringResource(id = R.string.permanently_delete_password),
+                        )
+                    }
+                }
+            } else {
+                if (serverSharingEnabled && !password.hidden) {
+                    if ((shareInfo != null && shareInfo.shareable && serverReSharingEnabled) ||
+                        (shareInfo == null)) {
+                        onSharePassword?.let {
+                            IconButton(onClick = it) {
+                                Icon(
+                                    imageVector = Icons.Default.Share,
+                                    contentDescription = stringResource(id = R.string.action_share_password),
+                                )
+                            }
                         }
                     }
-                } else {
+                }
+                if (password.editable) {
                     onEditPassword?.let {
                         IconButton(onClick = it) {
                             Icon(
@@ -427,6 +548,26 @@ fun PasswordItemContent(
                         .padding(bottom = 16.dp)
                         .padding(horizontal = 16.dp)
                 )
+            }
+
+            shareInfo?.let { shareInfo ->
+                item(key = "${password.id}_shareInfo") {
+                    Surface(
+                        modifier = Modifier.fillParentMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 8.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.password_shared_by,
+                                shareInfo.owner.name),
+                            modifier = Modifier.padding(all = 12.dp),
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)
+                        )
+                    }
+                }
             }
 
             if (password.username.isNotBlank()) {
@@ -1035,8 +1176,8 @@ fun PasswordItemPreview() {
                     hash = "",
                     folder = "",
                     revision = "",
-                    share = null,
-                    shared = false,
+                    share = "share-share-share",
+                    shared = true,
                     cseType = "",
                     cseKey = "",
                     sseType = "",
@@ -1050,6 +1191,22 @@ fun PasswordItemPreview() {
                     updated = 0
                 ),
                 passwordFolderPath = listOf("Second", "Home"),
+                shareInfo = Share(
+                    id = "share-share-share",
+                    created = 0,
+                    updated = 0,
+                    expires = null,
+                    editable = true,
+                    shareable = true,
+                    updatePending = false,
+                    password = "",
+                    owner = ShareUser("admin", "Admin"),
+                    receiver = ShareUser("admin2", "Admin2"),
+                    client = ""
+                ),
+                serverSharingEnabled = true,
+                serverReSharingEnabled = true,
+                onSharePassword = {},
                 onEditPassword = {},
                 modifier = Modifier.padding(bottom = 16.dp),
                 updatePassword = { _, _, _, _ -> },

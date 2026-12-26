@@ -13,6 +13,11 @@ import com.hegocre.nextcloudpasswords.data.password.DeletedPassword
 import com.hegocre.nextcloudpasswords.data.password.NewPassword
 import com.hegocre.nextcloudpasswords.data.password.Password
 import com.hegocre.nextcloudpasswords.data.password.UpdatedPassword
+import com.hegocre.nextcloudpasswords.data.share.DeletedShare
+import com.hegocre.nextcloudpasswords.data.share.NewShare
+import com.hegocre.nextcloudpasswords.data.share.RecipientsQueryMatch
+import com.hegocre.nextcloudpasswords.data.share.Share
+import com.hegocre.nextcloudpasswords.data.share.UpdatedShare
 import com.hegocre.nextcloudpasswords.data.user.UserController
 import com.hegocre.nextcloudpasswords.utils.common.Error
 import com.hegocre.nextcloudpasswords.utils.network.OkHttpRequest
@@ -46,6 +51,7 @@ class ApiController private constructor(context: Context) {
     private val sessionApi = SessionApi.getInstance(server)
     private val serviceApi = ServiceApi.getInstance(server)
     private val settingsApi = SettingsApi.getInstance(server)
+    private val shareApi = ShareApi.getInstance(server)
 
     private var sessionCode: String? = null
     private var sessionRenewedTime: Long? = null
@@ -371,6 +377,18 @@ class ApiController private constructor(context: Context) {
         foldersApi.list(code)
     }
 
+    suspend fun listShares(): Result<List<Share>> {
+        if (!sessionOpen.value) return Result.Error(Error.API_NO_SESSION)
+        return shareApi.list(sessionCode)
+    }
+
+    suspend fun shareRecipientsList(query: String): List<RecipientsQueryMatch>? {
+        val result = executeWithSessionRetry { code ->
+            shareApi.recipients(query, code)
+        }
+        return if (result is Result.Success) result.data else null
+    }
+
     /**
      * Creates a new password via the [PasswordsApi] class. This can only be called when a
      * session is open, otherwise an error is thrown.
@@ -487,11 +505,32 @@ class ApiController private constructor(context: Context) {
         return result is Result.Success
     }
 
+    suspend fun createShare(newShare: NewShare): Boolean {
+        val result = executeWithSessionRetry { code ->
+            shareApi.create(newShare, code)
+        }
+        return result is Result.Success
+    }
+
+    suspend fun updateShare(updatedShare: UpdatedShare): Boolean {
+        val result = executeWithSessionRetry { code ->
+            shareApi.update(updatedShare, code)
+        }
+        return result is Result.Success
+    }
+
+    suspend fun deleteShare(deletedShare: DeletedShare): Boolean {
+        val result = executeWithSessionRetry { code ->
+            shareApi.delete(deletedShare, code)
+        }
+        return result is Result.Success
+    }
+
     fun getFaviconServiceRequest(url: String): Pair<String, Server> =
         Pair(serviceApi.getFaviconUrl(url), server)
 
-    fun getAvatarServiceRequest(): Pair<String, Server> =
-        Pair(serviceApi.getAvatarUrl(), server)
+    fun getAvatarServiceRequest(username: String?): Pair<String, Server> =
+        Pair(serviceApi.getAvatarUrl(username), server)
 
     companion object {
         private var instance: ApiController? = null

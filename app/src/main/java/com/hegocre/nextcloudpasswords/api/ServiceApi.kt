@@ -90,11 +90,11 @@ class ServiceApi private constructor(private val server: Server) {
             32
         )
 
-    fun getAvatarUrl(): String =
+    fun getAvatarUrl(username: String?): String =
         server.url + String.format(
             Locale.getDefault(),
             AVATAR_URL,
-            URLEncoder.encode(server.username, "utf-8"),
+            URLEncoder.encode(username ?: server.username, "utf-8"),
             64
         )
 
