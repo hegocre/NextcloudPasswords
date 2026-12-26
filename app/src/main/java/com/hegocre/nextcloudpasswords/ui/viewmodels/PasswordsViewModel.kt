@@ -27,8 +27,12 @@ import com.hegocre.nextcloudpasswords.data.password.Password
 import com.hegocre.nextcloudpasswords.data.password.PasswordController
 import com.hegocre.nextcloudpasswords.data.password.UpdatedPassword
 import com.hegocre.nextcloudpasswords.data.serversettings.ServerSettings
+import com.hegocre.nextcloudpasswords.data.share.DeletedShare
+import com.hegocre.nextcloudpasswords.data.share.NewShare
+import com.hegocre.nextcloudpasswords.data.share.RecipientsQueryMatch
 import com.hegocre.nextcloudpasswords.data.share.Share
 import com.hegocre.nextcloudpasswords.data.share.ShareController
+import com.hegocre.nextcloudpasswords.data.share.UpdatedShare
 import com.hegocre.nextcloudpasswords.data.user.UserController
 import com.hegocre.nextcloudpasswords.utils.security.AppLockHelper
 import com.hegocre.nextcloudpasswords.utils.crypto.ListDecryptionState
@@ -451,6 +455,18 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun shareRecipientsList(query: String): Deferred<List<RecipientsQueryMatch>?> {
+        return viewModelScope.async {
+            return@async try {
+                apiController.shareRecipientsList(query)
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
+            } catch (_: Exception) {
+                null
+            }
+        }
+    }
+
     fun createFolder(newFolder: NewFolder): Deferred<Boolean> {
         return viewModelScope.async {
             _isUpdating.value = true
@@ -511,13 +527,76 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun createShare(newShare: NewShare): Deferred<Boolean> {
+        return viewModelScope.async {
+            _isUpdating.value = true
+            try {
+                if (!apiController.createShare(newShare)) {
+                    _isUpdating.value = false
+                    return@async false
+                }
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
+            } catch (_: Exception) {
+                return@async false
+            } finally {
+                _isUpdating.value = false
+            }
+            sync()
+            true
+        }
+    }
+
+    fun updateShare(updatedShare: UpdatedShare): Deferred<Boolean> {
+        return viewModelScope.async {
+            _isUpdating.value = true
+            try {
+                if (!apiController.updateShare(updatedShare)) {
+                    _isUpdating.value = false
+                    return@async false
+                }
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
+            } catch (_: Exception) {
+                return@async false
+            } finally {
+                _isUpdating.value = false
+            }
+            sync()
+            true
+        }
+    }
+
+    fun deleteShare(deletedShare: DeletedShare): Deferred<Boolean> {
+        return viewModelScope.async {
+            _isRefreshing.emit(true)
+            _isUpdating.value = true
+            try {
+                if (!apiController.deleteShare(deletedShare)) {
+                    _isUpdating.value = false
+                    _isRefreshing.emit(false)
+                    return@async false
+                }
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
+            } catch (_: Exception) {
+                _isRefreshing.emit(false)
+                return@async false
+            } finally {
+                _isUpdating.value = false
+            }
+            sync()
+            true
+        }
+    }
+
     fun getFaviconServiceRequest(url: String): Pair<String, Server> {
         val domain = extractDomain(url)
         return apiController.getFaviconServiceRequest(domain)
     }
 
-    fun getAvatarServiceRequest(): Pair<String, Server> {
-        return apiController.getAvatarServiceRequest()
+    fun getAvatarServiceRequest(username: String? = null): Pair<String, Server> {
+        return apiController.getAvatarServiceRequest(username)
     }
 
     fun dismissLocalNetworkAccessDialog() {

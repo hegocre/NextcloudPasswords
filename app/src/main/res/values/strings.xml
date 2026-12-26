@@ -188,4 +188,23 @@
     <string name="action_restore">Restore</string>
     <string name="error_could_not_delete_password">Could not delete password</string>
     <string name="error_could_not_restore_password">Could not restore password</string>
+    <string name="label_share">Share</string>
+    <string name="password_shared_by">This password has been shared to you by %1$s.</string>
+    <string name="password_attr_shared">Shared</string>
+    <string name="action_share_password">Share password</string>
+    <string name="action_edit_share">Edit share</string>
+    <string name="action_create_share">Create share</string>
+    <string name="action_delete_share">Delete share</string>
+    <string name="action_share_add_recipients">Add recipients</string>
+    <string name="title_edit_share_with">Edit share with %1$s</string>
+    <string name="title_create_share_with">Create share with %1$s</string>
+    <string name="title_delete_share_with">Delete share with %1$s</string>
+    <string name="share_password_end_to_end_will_be_disabled">End to end encryption will be disabled for this password if it is shared</string>
+    <string name="password_item_not_shared">Password not shared</string>
+    <string name="share_option_can_edit">Can edit</string>
+    <string name="share_option_can_reshare">Can reshare</string>
+    <string name="error_could_not_delete_share">Could not delete share</string>
+    <string name="error_could_not_create_share">Could not create share</string>
+    <string name="error_could_not_update_share">Could not update share</string>
+    <string name="message_delete_share_with">Are you sure you want to delete the share with %1$s?</string>
 </resources>
