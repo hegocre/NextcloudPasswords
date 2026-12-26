@@ -55,6 +55,7 @@ import com.hegocre.nextcloudpasswords.utils.crypto.encryptValue
 import com.hegocre.nextcloudpasswords.utils.crypto.sha1Hash
 import com.hegocre.nextcloudpasswords.services.autofill.AutofillData
 import com.hegocre.nextcloudpasswords.utils.common.copyToClipboard
+import com.hegocre.nextcloudpasswords.utils.security.AppLockHelper
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -192,7 +193,11 @@ fun NCPNavHost(
                                         filteredPasswordList
                                             .firstOrNull { it.id == autofillData.id }
                                             ?.let {
-                                                LaunchedEffect(Unit) {
+                                                AutofillReplyEffect(
+                                                    awaitUnlocked = {
+                                                        AppLockHelper.getInstance(context).awaitUnlocked()
+                                                    }
+                                                ) {
                                                     if (PreferencesManager.getInstance(context)
                                                             .getCopyOTPOnAutofill()
                                                     ) {
