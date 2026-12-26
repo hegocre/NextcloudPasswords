@@ -9,6 +9,9 @@ import com.hegocre.nextcloudpasswords.utils.network.OkHttpRequest
 import com.hegocre.nextcloudpasswords.utils.common.Result
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import org.json.JSONObject
 import java.net.SocketTimeoutException
 import javax.net.ssl.SSLHandshakeException
@@ -59,12 +62,11 @@ class SessionApi private constructor(private var server: Server) {
                 apiResponse.close()
             }
 
-            if (code == 403 || code == 401)
-                throw ClientDeauthorizedException()
-
-            if (code == 200) {
-                Result.Success(PWDv1Challenge.fromJson(body))
-            } else Result.Error(Error.API_BAD_RESPONSE)
+            when (classifySessionRequest(code, body)) {
+                SessionRequestOutcome.SUCCESS -> Result.Success(PWDv1Challenge.fromJson(body))
+                SessionRequestOutcome.DEAUTHORIZED -> throw ClientDeauthorizedException()
+                SessionRequestOutcome.BAD_RESPONSE -> Result.Error(Error.API_BAD_RESPONSE)
+            }
 
         } catch (e: OkHttpRequest.Companion.LocalNetworkAccessPermissionRequiredException) {
             throw e
@@ -232,4 +234,26 @@ class SessionApi private constructor(private var server: Server) {
             }
         }
     }
+}
+
+internal enum class SessionRequestOutcome { SUCCESS, DEAUTHORIZED, BAD_RESPONSE }
+
+/**
+ * Tells a rejection by Nextcloud from one by something in front of it.
+ *
+ * Nextcloud answers an API request with an invalid login or a revoked app password with a JSON object
+ * that has a "message", and so does the Passwords app when it locks a client out. A captive portal, a
+ * reverse proxy or a firewall sends its own page. That says nothing about the login, so it must not
+ * delete the local data.
+ */
+internal fun classifySessionRequest(code: Int, body: String): SessionRequestOutcome = when {
+    code == 200 -> SessionRequestOutcome.SUCCESS
+    (code == 401 || code == 403) && isNextcloudError(body) -> SessionRequestOutcome.DEAUTHORIZED
+    else -> SessionRequestOutcome.BAD_RESPONSE
+}
+
+private fun isNextcloudError(body: String): Boolean = try {
+    (Json.parseToJsonElement(body) as? JsonObject)?.containsKey("message") == true
+} catch (_: SerializationException) {
+    false
 }
