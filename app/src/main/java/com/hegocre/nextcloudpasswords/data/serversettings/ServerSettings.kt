@@ -15,7 +15,15 @@ data class ServerSettings(
     @SerialName(value = "user.session.lifetime")
     val sessionLifetime: Int = 600,
     @SerialName(value = "server.theme.color.primary")
-    val themeColorPrimary: String = "#745bca"
+    val themeColorPrimary: String = "#745bca",
+    @SerialName(value = "user.sharing.editable")
+    val sharingEditableDefault: Boolean = true,
+    @SerialName(value = "user.sharing.resharing")
+    val sharingResharingDefault: Boolean = true,
+    @SerialName(value = "server.sharing.enabled")
+    val serverSharingEnabled: Boolean = true,
+    @SerialName(value = "server.sharing.resharing")
+    val serverResharingEnabled: Boolean = true,
 ) {
     companion object {
         fun getRequestBody(): String {
