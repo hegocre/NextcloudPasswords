@@ -569,7 +569,6 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun deleteShare(deletedShare: DeletedShare): Deferred<Boolean> {
         return viewModelScope.async {
-            _isRefreshing.emit(true)
             _isUpdating.value = true
             try {
                 if (!apiController.deleteShare(deletedShare)) {
@@ -580,7 +579,6 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
             } catch (e: CancellationException) {
                 throw e                       // never convert cancellation into "false"
             } catch (_: Exception) {
-                _isRefreshing.emit(false)
                 return@async false
             } finally {
                 _isUpdating.value = false

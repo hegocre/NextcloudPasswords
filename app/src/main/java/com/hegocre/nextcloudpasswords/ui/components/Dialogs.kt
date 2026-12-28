@@ -90,6 +90,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
@@ -1467,6 +1468,7 @@ fun SharePasswordDialog(
                     var isLoadingSearchCandidates by remember { mutableStateOf(false) }
                     val candidatesEmpty by remember { derivedStateOf { candidatesList.isEmpty() } }
                     val isSearching by remember { derivedStateOf { addRecipientTextState.text.isNotBlank() } }
+                    var menuExpanded by remember { mutableStateOf(false) }
 
                     if (editingShare == null && creatingShare == null && deletingShare == null) {
                         LaunchedEffect(addRecipientTextState) {
@@ -1476,20 +1478,32 @@ fun SharePasswordDialog(
                                     val recipients = getRecipients(username).await()
                                     candidatesList.clear()
                                     if (recipients?.isNotEmpty() == true) {
+                                        val existingReceiverIds = passwordSharesList.map { it.receiver.id }.toSet()
                                         candidatesList.addAll(
-                                            recipients.map {
-                                                ShareUser(it.id, it.name)
-                                            }
+                                            recipients
+                                                .filter { it.id !in existingReceiverIds }
+                                                .map { ShareUser(it.id, it.name) }
                                         )
                                     }
                                     isLoadingSearchCandidates = false
+                                    menuExpanded = true
+                                } else {
+                                    candidatesList.clear()
+                                    isLoadingSearchCandidates = false
+                                    menuExpanded = false
                                 }
                             }
                         }
 
+                        val showDropdown = menuExpanded && isSearching && ((candidatesEmpty && !isLoadingSearchCandidates) || (!candidatesEmpty))
+
                         ExposedDropdownMenuBox(
-                            expanded = isSearching && ((candidatesEmpty && !isLoadingSearchCandidates) || (!candidatesEmpty)),
-                            onExpandedChange = {},
+                            expanded = showDropdown,
+                            onExpandedChange = { expanded ->
+                                if (isSearching) {
+                                    menuExpanded = expanded
+                                }
+                            },
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 8.dp)
@@ -1499,7 +1513,13 @@ fun SharePasswordDialog(
                                 state = addRecipientTextState,
                                 placeholder = { Text(stringResource(R.string.action_share_add_recipients)) },
                                 lineLimits = TextFieldLineLimits.SingleLine,
-                                modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable),
+                                modifier = Modifier
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                                    .onFocusChanged { focusState ->
+                                        if (focusState.isFocused && isSearching) {
+                                            menuExpanded = true
+                                        }
+                                    },
                                 trailingIcon = {
                                     if (isLoadingSearchCandidates) {
                                         CircularProgressIndicator(modifier = Modifier.size(24.dp))
@@ -1514,8 +1534,10 @@ fun SharePasswordDialog(
                             )
 
                             ExposedDropdownMenu(
-                                expanded = isSearching && ((candidatesEmpty && !isLoadingSearchCandidates) || (!candidatesEmpty)),
-                                onDismissRequest = { }
+                                expanded = showDropdown,
+                                onDismissRequest = {
+                                    menuExpanded = false
+                                }
                             ) {
                                 if (candidatesEmpty) {
                                     ListItem(
@@ -1536,6 +1558,7 @@ fun SharePasswordDialog(
                                                 .fillMaxWidth()
                                                 .clickable {
                                                     creatingShare = candidate
+                                                    menuExpanded = false
                                                 }
                                         ) {
                                             Row(verticalAlignment = CenterVertically) {
@@ -1566,22 +1589,6 @@ fun SharePasswordDialog(
                         }
 
                         if (passwordSharesList.isEmpty()) {
-                            if (cseEnabled) {
-                                Surface(
-                                    modifier = Modifier
-                                        .padding(horizontal = 24.dp, vertical = 16.dp)
-                                        .padding(bottom = 8.dp),
-                                    shape = MaterialTheme.shapes.small,
-                                    color = MaterialTheme.colorScheme.errorContainer
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.share_password_end_to_end_will_be_disabled),
-                                        modifier = Modifier.padding(all = 12.dp),
-                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)
-                                    )
-                                }
-                            }
-
                             Icon(
                                 imageVector = Icons.Default.Share,
                                 contentDescription = null,
@@ -1617,8 +1624,7 @@ fun SharePasswordDialog(
                                                     server = server,
                                                     placeholder = Icons.Outlined.AccountCircle,
                                                     contentDescription = "",
-                                                    modifier = Modifier
-                                                        .padding(horizontal = 10.dp)
+                                                    modifier = Modifier.padding(horizontal = 10.dp)
                                                         .size(32.dp)
                                                         .clip(CircleShape)
                                                 )
@@ -1710,7 +1716,7 @@ fun SharePasswordDialog(
                                             )).await()
                                             isUpdating = false
                                             if (updated) {
-                                                onDismissRequest?.invoke()
+                                                editingShare = null
                                             } else {
                                                 Toast.makeText(context,
                                                     resources.getString(R.string.error_could_not_update_share), Toast.LENGTH_LONG).show()
@@ -1805,7 +1811,7 @@ fun SharePasswordDialog(
                                             )).await()
                                             isUpdating = false
                                             if (created) {
-                                                onDismissRequest?.invoke()
+                                                creatingShare = null
                                             } else {
                                                 Toast.makeText(context,
                                                     resources.getString(R.string.error_could_not_create_share), Toast.LENGTH_LONG).show()
@@ -1851,7 +1857,7 @@ fun SharePasswordDialog(
                                             val deleted = onDeleteShare(DeletedShare(share.id)).await()
                                             isUpdating = false
                                             if (deleted) {
-                                                onDismissRequest?.invoke()
+                                                deletingShare = null
                                             } else {
                                                 Toast.makeText(context,
                                                     resources.getString(R.string.error_could_not_delete_share), Toast.LENGTH_LONG).show()

@@ -377,9 +377,8 @@ class ApiController private constructor(context: Context) {
         foldersApi.list(code)
     }
 
-    suspend fun listShares(): Result<List<Share>> {
-        if (!sessionOpen.value) return Result.Error(Error.API_NO_SESSION)
-        return shareApi.list(sessionCode)
+    suspend fun listShares(): Result<List<Share>> = executeWithSessionRetry { code ->
+        shareApi.list(code)
     }
 
     suspend fun shareRecipientsList(query: String): List<RecipientsQueryMatch>? {

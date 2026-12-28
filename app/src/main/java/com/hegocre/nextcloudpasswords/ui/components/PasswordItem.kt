@@ -318,8 +318,7 @@ fun PasswordDetailsContent(
                 shareableByDefault = serverSettings.sharingResharingDefault,
                 onCreateShare = { newShare ->
                     coroutineScope.async {
-                        var cseEnabled = foundPassword.cseType == "CSEv1r1"
-                        if (cseEnabled) {
+                        if (foundPassword.cseType == "CSEv1r1") {
                             //Disable password CSE
                             val updatedPassword = UpdatedPassword(
                                 id = foundPassword.id,
@@ -339,13 +338,12 @@ fun PasswordDetailsContent(
                                 favorite = foundPassword.favorite
                             )
 
-                            cseEnabled = !passwordsViewModel.updatePassword(updatedPassword).await()
-
+                            if (!passwordsViewModel.updatePassword(updatedPassword).await()) {
+                                return@async false //Could not disable CSE
+                            }
                         }
-                        if (cseEnabled)
-                            return@async false
-                        else
-                            return@async passwordsViewModel.createShare(newShare).await()
+
+                        return@async passwordsViewModel.createShare(newShare).await()
                     }
                 },
                 onUpdateShare = { updatedShare ->

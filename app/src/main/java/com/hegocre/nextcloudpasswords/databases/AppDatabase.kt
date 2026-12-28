@@ -19,7 +19,8 @@ import com.hegocre.nextcloudpasswords.databases.sharedatabase.ShareDatabaseDao
     entities = [Folder::class, Password::class, Share::class],
     version = 4,
     autoMigrations = [
-        AutoMigration(from = 2, to = 3, spec = AppDatabase.DeleteFaviconsMigration::class)
+        AutoMigration(from = 2, to = 3, spec = AppDatabase.DeleteFaviconsMigration::class),
+        AutoMigration(from = 3, to = 4)
     ]
 )
 @TypeConverters(Converters::class)
