@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.OutputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.insert
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -31,17 +33,22 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldLabelPosition
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,8 +60,14 @@ import coil3.network.NetworkHeaders
 import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
+import java.text.DateFormat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import kotlinx.coroutines.awaitCancellation
 import okhttp3.Credentials
 
@@ -262,6 +275,191 @@ fun RemoteIcon(
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.fillMaxSize(),
             )
+        }
+    }
+}
+
+@Stable
+class DateTextFieldState(
+    val textFieldState: TextFieldState,
+    val minDateMillis: Long?,
+    locale: Locale = Locale.getDefault(),
+) {
+    val patternWithDelimiters: String
+    val patternWithoutDelimiters: String
+    val displayPattern: String
+
+    private val dateFormat: SimpleDateFormat
+    internal val outputTransformation: OutputTransformation
+
+    init {
+        val (withDelimiters, withoutDelimiters) = buildDateInputPattern(locale)
+        patternWithDelimiters = withDelimiters
+        patternWithoutDelimiters = withoutDelimiters
+        displayPattern = withDelimiters.uppercase(locale)
+        dateFormat = createUtcDateFormat(withoutDelimiters, locale)
+        outputTransformation = DateOutputTransformation(withDelimiters)
+    }
+
+    val rawText: String
+        get() = textFieldState.text.toString()
+
+    val isComplete: Boolean
+        get() = rawText.length == patternWithoutDelimiters.length
+
+    val parsedMillis: Long? by derivedStateOf {
+        if (isComplete) {
+            runCatching { dateFormat.parse(rawText)?.time }.getOrNull()
+        } else {
+            null
+        }
+    }
+
+    val isInvalidFormat: Boolean
+        get() = isComplete && (parsedMillis == null)
+
+    val isBeforeMinDate: Boolean
+        get() {
+            val millis = parsedMillis ?: return false
+            return minDateMillis != null && millis <= minDateMillis
+        }
+
+    val isValid: Boolean
+        get() = rawText.isEmpty() || (parsedMillis != null && !isBeforeMinDate)
+
+    val selectedDateMillis: Long?
+        get() = if (isValid) parsedMillis else null
+}
+
+@Composable
+fun rememberDateTextFieldState(
+    initialDateMillis: Long? = null,
+    minDateMillis: Long? = null,
+): DateTextFieldState {
+    val locale = remember { Locale.getDefault() }
+    val initialText = remember(initialDateMillis, locale) {
+        initialDateMillis?.let { millis ->
+            val (_, patternWithoutDelimiters) = buildDateInputPattern(locale)
+            createUtcDateFormat(patternWithoutDelimiters, locale).format(Date(millis))
+        }.orEmpty()
+    }
+    val textFieldState = rememberTextFieldState(initialText = initialText)
+    return remember(textFieldState, minDateMillis, locale) {
+        DateTextFieldState(
+            textFieldState = textFieldState,
+            minDateMillis = minDateMillis,
+            locale = locale,
+        )
+    }
+}
+
+private fun createUtcDateFormat(patternWithoutDelimiters: String, locale: Locale): SimpleDateFormat =
+    SimpleDateFormat(patternWithoutDelimiters, locale).apply {
+        isLenient = false
+        timeZone = TimeZone.getTimeZone("UTC")
+    }
+
+@Composable
+fun OutlinedDateTextField(
+    state: DateTextFieldState,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    var hasBeenFocused by remember { mutableStateOf(false) }
+    var showIncompleteError by remember { mutableStateOf(false) }
+
+    val errorText = when {
+        state.isInvalidFormat || (showIncompleteError && state.rawText.isNotEmpty() && !state.isComplete) -> {
+            stringResource(R.string.error_invalid_date_format, state.displayPattern)
+        }
+        state.isBeforeMinDate -> {
+            stringResource(R.string.error_date_must_be_in_future)
+        }
+        else -> null
+    }
+
+    OutlinedTextField(
+        state = state.textFieldState,
+        label = { Text(label) },
+        placeholder = { Text(state.displayPattern) },
+        supportingText = errorText?.let { error -> { Text(error) } },
+        isError = errorText != null,
+        inputTransformation = InputTransformation {
+            if (
+                length > state.patternWithoutDelimiters.length ||
+                !asCharSequence().all { it.isDigit() }
+            ) {
+                revertAllChanges()
+            }
+        },
+        outputTransformation = state.outputTransformation,
+        keyboardOptions = KeyboardOptions(
+            autoCorrectEnabled = false,
+            keyboardType = KeyboardType.Number,
+            imeAction = ImeAction.Done,
+        ),
+        lineLimits = TextFieldLineLimits.SingleLine,
+        colors = OutlinedTextFieldDefaults.tonalColors().copy(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent
+        ),
+        shape = OutlinedTextFieldDefaults.roundedShape,
+        labelPosition = TextFieldLabelPosition.Inside(),
+        modifier = modifier.onFocusChanged { focusState ->
+            if (focusState.isFocused) {
+                hasBeenFocused = true
+                showIncompleteError = false
+            } else if (hasBeenFocused) {
+                showIncompleteError = true
+            }
+        }
+    )
+}
+
+private fun buildDateInputPattern(locale: Locale): Pair<String, String> {
+    val raw = (DateFormat.getDateInstance(DateFormat.SHORT, locale) as? SimpleDateFormat)
+        ?.toPattern()
+        ?: "MM/dd/yyyy"
+    val trimmed = raw
+        .replace(Regex("'[^']*'"), "")
+        .replace(Regex("[^dMy/\\-.]"), "")
+        .trim('/', '-', '.')
+        .replace(Regex("d+"), "dd")
+        .replace(Regex("M+"), "MM")
+        .replace(Regex("y+"), "yyyy")
+    val patternWithDelimiters = if (
+        trimmed.contains("dd") &&
+        trimmed.contains("MM") &&
+        trimmed.contains("yyyy") &&
+        trimmed.count { it.isLetter() } == 8
+    ) {
+        trimmed
+    } else {
+        "MM/dd/yyyy"
+    }
+    return patternWithDelimiters to patternWithDelimiters.filter { it.isLetter() }
+}
+
+private class DateOutputTransformation(patternWithDelimiters: String) : OutputTransformation {
+    private val delimiters: List<Pair<Int, String>> = buildList {
+        var digitIndex = 0
+        patternWithDelimiters.forEach { ch ->
+            if (ch.isLetter()) {
+                digitIndex++
+            } else {
+                add(digitIndex to ch.toString())
+            }
+        }
+    }
+
+    override fun TextFieldBuffer.transformOutput() {
+        val originalLength = length
+        var insertedCount = 0
+        delimiters.forEach { (offset, delimiter) ->
+            if (offset < originalLength) {
+                insert(offset + insertedCount, delimiter)
+                insertedCount += delimiter.length
+            }
         }
     }
 }

@@ -1657,8 +1657,21 @@ fun SharePasswordDialog(
 
                             val (editable, setEditable) = rememberSaveable { mutableStateOf(share.editable) }
                             val (shareable, setShareable) = rememberSaveable { mutableStateOf(share.shareable) }
+                            val expiryDateState = rememberDateTextFieldState(
+                                initialDateMillis = share.expires?.let { it * 1000L },
+                                minDateMillis = remember { System.currentTimeMillis() }
+                            )
 
                             Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+                                OutlinedDateTextField(
+                                    state = expiryDateState,
+                                    label = stringResource(R.string.share_option_expiration_date),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 6.dp)
+                                        .padding(bottom = 8.dp)
+                                )
+
                                 Row(verticalAlignment = CenterVertically) {
                                     Checkbox(
                                         checked = editable,
@@ -1685,13 +1698,15 @@ fun SharePasswordDialog(
                                 )
                             } else {
                                 TextButton(
+                                    enabled = expiryDateState.isValid,
                                     onClick = {
                                         isUpdating = true
                                         coroutineScope.launch {
                                             val updated = onUpdateShare(UpdatedShare(
                                                 id = share.id,
                                                 editable = editable,
-                                                shareable = shareable
+                                                shareable = shareable,
+                                                expires = expiryDateState.selectedDateMillis?.let { (it / 1000L).toInt() }
                                             )).await()
                                             isUpdating = false
                                             if (updated) {
@@ -1721,8 +1736,36 @@ fun SharePasswordDialog(
 
                             val (editable, setEditable) = rememberSaveable { mutableStateOf(editableByDefault) }
                             val (shareable, setShareable) = rememberSaveable { mutableStateOf(shareableByDefault) }
+                            val expiryDateState = rememberDateTextFieldState(
+                                minDateMillis = remember { System.currentTimeMillis() }
+                            )
+
+                            if (cseEnabled) {
+                                Surface(
+                                    modifier = Modifier
+                                        .padding(horizontal = 24.dp, vertical = 16.dp)
+                                        .padding(bottom = 8.dp),
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.errorContainer
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.share_password_end_to_end_will_be_disabled),
+                                        modifier = Modifier.padding(all = 12.dp),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)
+                                    )
+                                }
+                            }
 
                             Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+                                OutlinedDateTextField(
+                                    state = expiryDateState,
+                                    label = stringResource(R.string.share_option_expiration_date),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 6.dp)
+                                        .padding(bottom = 8.dp)
+                                )
+
                                 Row(verticalAlignment = CenterVertically) {
                                     Checkbox(
                                         checked = editable,
@@ -1749,6 +1792,7 @@ fun SharePasswordDialog(
                                 )
                             } else {
                                 TextButton(
+                                    enabled = expiryDateState.isValid,
                                     onClick = {
                                         isUpdating = true
                                         coroutineScope.launch {
@@ -1756,7 +1800,8 @@ fun SharePasswordDialog(
                                                 password = passwordId,
                                                 receiver = shareUser.id,
                                                 editable = editable,
-                                                shareable = shareable
+                                                shareable = shareable,
+                                                expires = expiryDateState.selectedDateMillis?.let { (it / 1000).toInt() }
                                             )).await()
                                             isUpdating = false
                                             if (created) {

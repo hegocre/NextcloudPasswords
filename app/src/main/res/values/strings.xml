@@ -203,6 +203,9 @@
     <string name="password_item_not_shared">Password not shared</string>
     <string name="share_option_can_edit">Can edit</string>
     <string name="share_option_can_reshare">Can reshare</string>
+    <string name="share_option_expiration_date">Expiration date</string>
+    <string name="error_invalid_date_format">Invalid date format (%1$s)</string>
+    <string name="error_date_must_be_in_future">Date must be in the future</string>
     <string name="error_could_not_delete_share">Could not delete share</string>
     <string name="error_could_not_create_share">Could not create share</string>
     <string name="error_could_not_update_share">Could not update share</string>
