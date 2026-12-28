@@ -15,6 +15,9 @@ interface PasswordDatabaseDao {
     @Query("SELECT revision FROM passwords WHERE id = :id")
     suspend fun getPasswordRevision(id: String): String?
 
+    @Query("SELECT shared FROM passwords WHERE id = :id")
+    suspend fun getPasswordShared(id: String): Boolean?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPassword(password: Password)
 

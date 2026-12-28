@@ -31,7 +31,8 @@ class PasswordController private constructor(context: Context) {
                     passwordDatabase.passwordDao.fetchAllPasswordsId().toHashSet()
                 for (password in result.data.plus(trashedResult.data)) {
                     val oldRevision = passwordDatabase.passwordDao.getPasswordRevision(password.id)
-                    if (oldRevision == null || oldRevision != password.revision) {
+                    if (oldRevision == null || oldRevision != password.revision ||
+                        passwordDatabase.passwordDao.getPasswordShared(password.id) != password.shared) {
                         passwordDatabase.passwordDao.insertPassword(password)
                     }
                     savedPasswordsSet.remove(password.id)

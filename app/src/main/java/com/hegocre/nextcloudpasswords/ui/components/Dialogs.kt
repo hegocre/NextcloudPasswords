@@ -78,6 +78,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -1463,10 +1464,17 @@ fun SharePasswordDialog(
 
                 Column (modifier = Modifier.fillMaxWidth()) {
                     val candidatesList = rememberSaveable { mutableStateListOf<ShareUser>() }
+                    val currentShares by rememberUpdatedState(passwordSharesList)
+                    val filteredCandidatesList by remember {
+                        derivedStateOf {
+                            val existingReceiverIds = currentShares.map { it.receiver.id }.toSet()
+                            candidatesList.filter { it.id !in existingReceiverIds }
+                        }
+                    }
                     val addRecipientTextState = rememberTextFieldState()
 
                     var isLoadingSearchCandidates by remember { mutableStateOf(false) }
-                    val candidatesEmpty by remember { derivedStateOf { candidatesList.isEmpty() } }
+                    val candidatesEmpty by remember { derivedStateOf { filteredCandidatesList.isEmpty() } }
                     val isSearching by remember { derivedStateOf { addRecipientTextState.text.isNotBlank() } }
                     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -1478,12 +1486,7 @@ fun SharePasswordDialog(
                                     val recipients = getRecipients(username).await()
                                     candidatesList.clear()
                                     if (recipients?.isNotEmpty() == true) {
-                                        val existingReceiverIds = passwordSharesList.map { it.receiver.id }.toSet()
-                                        candidatesList.addAll(
-                                            recipients
-                                                .filter { it.id !in existingReceiverIds }
-                                                .map { ShareUser(it.id, it.name) }
-                                        )
+                                        candidatesList.addAll(recipients.map { ShareUser(it.id, it.name) })
                                     }
                                     isLoadingSearchCandidates = false
                                     menuExpanded = true
@@ -1552,7 +1555,7 @@ fun SharePasswordDialog(
                                             .padding(horizontal = 12.dp)
                                     )
                                 } else {
-                                    candidatesList.forEach { candidate ->
+                                    filteredCandidatesList.forEach { candidate ->
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
