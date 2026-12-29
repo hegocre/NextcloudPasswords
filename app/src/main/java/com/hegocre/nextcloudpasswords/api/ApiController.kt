@@ -37,6 +37,16 @@ import kotlin.time.Duration.Companion.seconds
  * @param context Context of the application.
  */
 class ApiController private constructor(context: Context) {
+    internal fun unlockedPasskeySync(folderId: java.util.UUID):
+        com.hegocre.nextcloudpasswords.data.passkey.PasskeySync? {
+        val keychain = csEv1Keychain.value ?: return null
+        val code = sessionCode?.takeIf { it.isNotBlank() } ?: return null
+        if (!sessionOpen.value || !keychain.keys.containsKey(keychain.current)) return null
+        return com.hegocre.nextcloudpasswords.data.passkey.PasskeySync(
+            passwordsApi, code, keychain, folderId
+        )
+    }
+
     private val server = UserController.getInstance(context).getServer()
 
     private val preferencesManager = PreferencesManager.getInstance(context)

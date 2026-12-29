@@ -45,6 +45,9 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Button
+import com.hegocre.nextcloudpasswords.data.passkey.importKeePassNote
+import com.hegocre.nextcloudpasswords.utils.common.Result as PasskeyImportResult
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.LocalTextStyle
@@ -94,6 +97,7 @@ import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.ui.theme.favoriteColor
 import com.hegocre.nextcloudpasswords.ui.viewmodels.PasswordsViewModel
 import com.hegocre.nextcloudpasswords.data.otp.OTP
+import com.hegocre.nextcloudpasswords.data.otp.KeePassOtp
 import com.hegocre.nextcloudpasswords.data.otp.OTP.Companion.formatOtp
 import com.hegocre.nextcloudpasswords.utils.common.copyToClipboard
 import kotlinx.coroutines.delay
@@ -296,6 +300,8 @@ fun PasswordItemContent(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val importScope = rememberCoroutineScope()
+    var importingPasskey by remember(password.id) { mutableStateOf(false) }
     val copiedText = stringResource(R.string.copied)
 
     val uriHandler = LocalUriHandler.current
@@ -323,6 +329,8 @@ fun PasswordItemContent(
         }
     }
 
+    val otpConfig = remember(password.notes, password.customFields) { password.otpConfig() }
+    val displayNotes = remember(password.notes) { KeePassOtp.displayNotes(password.notes) }
     var showRestorePasswordDialog by rememberSaveable { mutableStateOf(false) }
     var showPermanentlyDeletePasswordDialog by rememberSaveable { mutableStateOf(false) }
 
@@ -495,19 +503,9 @@ fun PasswordItemContent(
                 )
             }
 
-            val customFieldOtp = customFields.find { it.label == OTP.CUSTOM_FIELD_LABEL }
-            customFieldOtp?.let { otpField ->
+            otpConfig?.let { config ->
                 item(key = "${password.id}_otp") {
-                    var otp by remember(otpField) {
-                        mutableStateOf(
-                            try {
-                                Json.decodeFromString<OTP>(otpField.value)
-                            } catch (_: Exception) {
-                                null
-                            }
-                        )
-                    }
-
+                    var otp by remember(config) { mutableStateOf<OTP?>(config) }
                     otp?.let { otpNotNull ->
                         var currentOtp by remember(otpNotNull) {
                             mutableStateOf(runCatching { otpNotNull.getCurrent() }.getOrElse { Pair(null, null) })
@@ -528,7 +526,8 @@ fun PasswordItemContent(
 
                             PasswordOtpField(
                                 otp = code,
-                                label = stringResource(R.string.otp_title),
+                                label = if (currentOtp.second != null) "TOTP" else "HOTP",
+                                expiresAt = currentOtp.second,
                                 progress = progress,
                                 isSyncing = waitingForNewRevision,
                                 onGenerateNext = if (!waitingForNewRevision && currentOtp.second == null && otpNotNull.type == OTP.Companion.Type.HOTP) {
@@ -614,7 +613,7 @@ fun PasswordItemContent(
                                     LaunchedEffect(endTimeInMillis) {
                                         val remaining = endTimeInMillis - System.currentTimeMillis()
                                         if (remaining > 0L) {
-                                            delay(remaining.milliseconds)
+                                            delay((remaining + 1).milliseconds)
                                         }
                                         currentOtp = otpNotNull.getCurrent()
                                     }
@@ -682,7 +681,7 @@ fun PasswordItemContent(
                 }
             }
 
-            val customFieldsNoOtp = customFields.filterNot { it.label == OTP.CUSTOM_FIELD_LABEL }
+            val customFieldsNoOtp = customFields.filterNot { it.label == OTP.CUSTOM_FIELD_LABEL || KeePassOtp.isOtpLabel(it.label) }
             if (customFieldsNoOtp.isNotEmpty()) {
                 itemsIndexed(
                     items = customFieldsNoOtp,
@@ -813,12 +812,40 @@ fun PasswordItemContent(
                 }
             }
 
-            if (password.notes.isNotBlank()) {
+            if (!password.trashed && !password.shared && password.share == null &&
+                password.notes.lineSequence().any { it.startsWith("KPEX_PASSKEY_PRIVATE_KEY_PEM: ") }
+            ) {
+                item(key = "${password.id}_keepass_passkey") {
+                    Button(
+                        enabled = !importingPasskey,
+                        onClick = {
+                            importingPasskey = true
+                            importScope.launch {
+                                val message = try {
+                                    check(importKeePassNote(context, password.notes) is PasskeyImportResult.Success)
+                                    R.string.keepass_passkey_imported
+                                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                    throw cancelled
+                                } catch (_: com.hegocre.nextcloudpasswords.data.passkey.PasskeyCseRequiredException) {
+                                    R.string.keepass_passkey_import_cse_required
+                                } catch (_: Exception) {
+                                    R.string.keepass_passkey_import_failed
+                                } finally {
+                                    importingPasskey = false
+                                }
+                                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                            }
+                        },
+                    ) { Text(stringResource(R.string.keepass_passkey_import)) }
+                }
+            }
+
+            if (displayNotes.isNotBlank()) {
                 item(key = "${password.id}_notes") {
                     val notesLabel = stringResource(id = R.string.password_attr_notes)
 
                     PasswordMarkdownField(
-                        markdown = password.notes.replace("\n", "\n\n"),
+                        markdown = displayNotes.replace("\n", "\n\n"),
                         modifier = Modifier
                             .padding(top = 8.dp)
                             .padding(horizontal = 4.dp),
@@ -893,9 +920,23 @@ fun PasswordTextField(
 }
 
 @Composable
+internal fun OtpCountdown(expiresAt: Long, modifier: Modifier) {
+    fun secondsLeft() = ((expiresAt - System.currentTimeMillis() + 1000) / 1000).coerceAtLeast(0)
+    var seconds by remember(expiresAt) { mutableStateOf(secondsLeft()) }
+    LaunchedEffect(expiresAt) {
+        while (seconds > 0) {
+            delay(250L)
+            seconds = secondsLeft()
+        }
+    }
+    Text(text = "$seconds s", modifier = modifier, maxLines = 1)
+}
+
+@Composable
 fun PasswordOtpField(
     otp: String,
     label: String,
+    expiresAt: Long?,
     progress: Animatable<Float, AnimationVector1D>?,
     onGenerateNext: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -951,6 +992,7 @@ fun PasswordOtpField(
                     }
                 }
 
+                expiresAt?.let { OtpCountdown(it, Modifier.align(CenterVertically).padding(end = 8.dp)) }
                 progress?.let {
                     CircularProgressIndicator(
                         progress = { it.value },
