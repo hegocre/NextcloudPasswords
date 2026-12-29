@@ -100,6 +100,10 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE"/>
             </intent-filter>
         </service>
+        <activity
+            android:name=".services.autofill.ProfileActivity"
+            android:exported="false" android:excludeFromRecents="true"
+            android:windowSoftInputMode="adjustResize" />
     </application>
 
 </manifest>

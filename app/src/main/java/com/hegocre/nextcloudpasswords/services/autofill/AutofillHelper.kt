@@ -291,6 +291,7 @@ object AutofillHelper {
                 fieldBuilder.setValue(AutofillValue.forText(it))
             }
             val dialogPresentation = Presentations.Builder().apply {
+                setMenuPresentation(buildMenuPresentation(context, label))
                 setInlinePresentation(inlinePresentation)
             }.build()
             fieldBuilder.setPresentations(dialogPresentation)
@@ -306,6 +307,15 @@ object AutofillHelper {
                 inlinePresentation
             )
         }
+    }
+
+    @RequiresApi(30)
+    internal fun addProfileSuggestion(
+        builder: Dataset.Builder, context: Context, id: AutofillId,
+        spec: InlinePresentationSpec?, label: String
+    ) {
+        if (spec == null) builder.addAutofillValue(context, id, label, null)
+        else builder.addInlineAutofillValue(context, id, spec, label, null)
     }
 
     internal fun buildMenuPresentation(context: Context, label: String?): RemoteViews {

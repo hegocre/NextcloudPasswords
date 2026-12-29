@@ -424,6 +424,14 @@ fun NCPSettingsScreen(
                             enabled = !autofillEnabled
                         )
 
+                        if (Build.VERSION.SDK_INT >= 30) {
+                            Preference(
+                                onClick = { context.startActivity(Intent(context, com.hegocre.nextcloudpasswords.services.autofill.ProfileActivity::class.java)) },
+                                title = { Text(stringResource(R.string.profile_title)) },
+                                subtitle = { Text(stringResource(R.string.profile_local)) }
+                            )
+                        }
+
                         var copyOtpOnAutofill by remember { mutableStateOf(preferencesManager.getCopyOTPOnAutofill()) }
                         SwitchPreference(
                             checked = copyOtpOnAutofill,

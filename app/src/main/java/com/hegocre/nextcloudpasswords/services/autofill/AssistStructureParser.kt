@@ -3,12 +3,10 @@ package com.hegocre.nextcloudpasswords.services.autofill
 import android.app.assist.AssistStructure
 import android.os.Build
 import android.text.InputType
-import android.util.Log
 import android.view.View
 import android.view.autofill.AutofillId
 import android.view.inputmethod.EditorInfo
 import androidx.annotation.RequiresApi
-import com.hegocre.nextcloudpasswords.BuildConfig
 
 /**
  * Parser used to get the needed information from an assist structure to reply to an Autofill request.
@@ -121,18 +119,9 @@ class AssistStructureParser(assistStructures: List<AssistStructure>) {
      */
     private fun getFieldType(node: AssistStructure.ViewNode): Int? {
         if (node.autofillType == View.AUTOFILL_TYPE_TEXT) {
-            if (BuildConfig.DEBUG) {
-                Log.d(packageName, "Autofill node -> ${node.hint}")
-                Log.d(
-                    packageName,
-                    "-- Hints: ${node.autofillHints?.joinToString(", ")}"
-                )
-                Log.d(
-                    packageName,
-                    "-- HTML Attributes: ${node.htmlInfo?.attributes?.joinToString(", ")}"
-                )
-                Log.d(packageName, "-- Field type: ${node.inputType}")
-            }
+            // Card data must never become a username or password, even with numeric-password input.
+            if (node.autofillHints?.any { it.startsWith("cc-") || it.startsWith("creditCard") } == true)
+                return null
 
             // Get by autofill hint
             node.autofillHints?.forEach { hint ->
