@@ -78,6 +78,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".services.autofill.OtpFillActivity"
+            android:exported="false" android:excludeFromRecents="true" />
         <service
             android:name=".services.autofill.NCPAutofillService"
             android:exported="true"
