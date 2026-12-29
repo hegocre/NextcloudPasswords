@@ -72,7 +72,7 @@ class ApiController private constructor(context: Context) {
 
     init {
         decryptCSEv1Keychain(
-            preferencesManager.getCSEv1Keychain().also { Log.d("Keychain", "$it") },
+            preferencesManager.getCSEv1Keychain(),
             preferencesManager.getMasterPassword()
         )?.let {
             _csEv1Keychain.value = it
@@ -81,11 +81,9 @@ class ApiController private constructor(context: Context) {
         CoroutineScope(Dispatchers.IO).launch {
             var result = settingsApi.get()
             while (result !is Result.Success) {
-                Log.e("ServerSettings", "Error getting server settings")
                 delay(5000L.milliseconds)
                 result = settingsApi.get()
             }
-            Log.i("ServerSettings", "Got server settings")
             val settings = result.data
             serverSettings.value = settings
             preferencesManager.setServerSettings(settings)
