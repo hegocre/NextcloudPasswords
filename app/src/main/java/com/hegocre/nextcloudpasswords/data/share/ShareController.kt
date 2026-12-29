@@ -28,8 +28,8 @@ class ShareController private constructor(context: Context) {
             if (result is Result.Success) {
                 val savedSharesSet = passwordDatabase.shareDao.fetchAllSharesId().toHashSet()
                 for (share in result.data) {
-                    val oldUpdated = passwordDatabase.shareDao.getShareUpdated(share.id)
-                    if (oldUpdated == null || oldUpdated != share.updated) {
+                    val oldShare = passwordDatabase.shareDao.getShare(share.id)
+                    if (oldShare == null || oldShare != share) {
                         passwordDatabase.shareDao.insertShare(share)
                     }
                     savedSharesSet.remove(share.id)

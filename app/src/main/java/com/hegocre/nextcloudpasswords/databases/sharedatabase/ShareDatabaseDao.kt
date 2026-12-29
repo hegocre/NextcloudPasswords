@@ -16,8 +16,8 @@ interface ShareDatabaseDao {
     @Query("SELECT id FROM shares")
     suspend fun fetchAllSharesId(): List<String>
 
-    @Query("SELECT updated FROM shares WHERE id = :id")
-    suspend fun getShareUpdated(id: String): Int?
+    @Query("SELECT * FROM shares WHERE id = :id")
+    suspend fun getShare(id: String): Share?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertShare(share: Share)
