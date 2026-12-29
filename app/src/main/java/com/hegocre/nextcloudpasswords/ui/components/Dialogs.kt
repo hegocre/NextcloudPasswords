@@ -79,9 +79,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
@@ -1463,7 +1465,12 @@ fun SharePasswordDialog(
                 }
 
                 Column (modifier = Modifier.fillMaxWidth()) {
-                    val candidatesList = rememberSaveable { mutableStateListOf<ShareUser>() }
+                    val candidatesList = rememberSaveable(
+                        saver = listSaver(
+                            save = { it.toList() },
+                            restore = { it.toMutableStateList() }
+                        )
+                    ) { mutableStateListOf<ShareUser>() }
                     val currentShares by rememberUpdatedState(passwordSharesList)
                     val filteredCandidatesList by remember {
                         derivedStateOf {
