@@ -1,0 +1,6 @@
+- App redesigned to follow Material 3 Expressive guidelines (@oto-macenauer)
+- Added excluded apps in autofill (@pschu13r)
+- Implemented support for trashed passwords
+- Added OTP tab to quickly find 2FA codes
+- Lots of performance improvements and bug fixes
+- Translations into 25+ languages included (please, report any errors!)
