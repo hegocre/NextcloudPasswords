@@ -120,12 +120,61 @@ fun PasswordDetailsHost(
     onDismiss: () -> Unit,
     modalSheetState: SheetState
 ) {
-    val visiblePassword by passwordsViewModel.visiblePassword.collectAsState()
+    val context = LocalContext.current
+
+    val passwordsDecryptionState by passwordsViewModel.passwords.collectAsState()
+    val folderDecryptionState by passwordsViewModel.folders.collectAsState()
+    if (passwordsDecryptionState.isLoading || folderDecryptionState.isLoading) return
+
+    val visiblePasswordId by passwordsViewModel.visiblePassword.collectAsState()
+    val passwords = passwordsDecryptionState.decryptedList
+    val folders = folderDecryptionState.decryptedList
+    val shares by passwordsViewModel.shares.collectAsState()
+    val serverSettings by passwordsViewModel.serverSettings.collectAsState()
+
+    val foundPassword = remember(passwords, visiblePasswordId) {
+        passwords.find { it.id == visiblePasswordId }
+    }
+    if (foundPassword == null) {
+        LaunchedEffect(visiblePasswordId) {
+            visiblePasswordId?.let { passwordsViewModel.clearVisiblePasswordIf(it) }
+        }
+    }
+
+    val baseFolderName = stringResource(R.string.top_level_folder_name)
+    val passwordFolderPath = remember(foundPassword, folders, baseFolderName) {
+        mutableListOf<String>().apply {
+            var nextFolderUuid = foundPassword?.folder ?: return@apply
+            while (nextFolderUuid != FoldersApi.DEFAULT_FOLDER_UUID) {
+                val nextFolder =
+                    folders.find { it.id == nextFolderUuid }
+                nextFolder?.label?.let {
+                    add(it)
+                }
+                nextFolderUuid = nextFolder?.parent ?: FoldersApi.DEFAULT_FOLDER_UUID
+            }
+            add(baseFolderName)
+        }
+    }
+    // Share info from the owner to this user
+    val shareInfo = remember(shares, foundPassword) {
+        foundPassword?.share?.let { shareId -> shares.find { share -> share.id == shareId } }
+    }
+    // Shares from this user to other users
+    val passwordSharesList = remember(shares, foundPassword) {
+        if (foundPassword?.shared == true)
+            shares.filter { it.password == foundPassword.id }
+        else listOf()
+    }
+
+    var showShareDialog by rememberSaveable(foundPassword?.id) { mutableStateOf(false) }
+    var showRestorePasswordDialog by rememberSaveable(foundPassword?.id) { mutableStateOf(false) }
+    var showPermanentlyDeletePasswordDialog by rememberSaveable(foundPassword?.id) { mutableStateOf(false) }
 
     val detailsPlacement = passwordDetailsPlacement(
         windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass,
         currentScreen = currentScreen,
-        hasVisiblePassword = visiblePassword != null,
+        hasVisiblePassword = visiblePasswordId != null,
     )
 
     val coroutineScope = rememberCoroutineScope()
@@ -140,15 +189,54 @@ fun PasswordDetailsHost(
         exit = shrinkHorizontally() + fadeOut()
     ) {
         PasswordDetailPane(onClose = onDismiss) { contentModifier ->
-            PasswordDetailsContent(
-                passwordsViewModel = passwordsViewModel,
-                keychain = keychain,
-                sessionOpen = sessionOpen,
-                navController = navController,
-                visiblePasswordId = visiblePassword,
-                onDismiss = onDismiss,
-                modifier = contentModifier
-            )
+            if (foundPassword != null) {
+                key(foundPassword.id) {
+                    PasswordItemContent(
+                        password = foundPassword,
+                        passwordFolderPath = passwordFolderPath,
+                        shareInfo = shareInfo,
+                        serverSharingEnabled = serverSettings.serverSharingEnabled,
+                        serverReSharingEnabled = serverSettings.serverResharingEnabled,
+                        onSharePassword = if (sessionOpen) {
+                            {
+                                showShareDialog = true
+                            }
+                        } else null,
+                        modifier = contentModifier,
+                        onEditPassword = if (sessionOpen) {
+                            {
+                                onDismiss()
+                                navController.navigate("${NCPScreen.PasswordEdit.name}/${foundPassword.id}")
+                            }
+                        } else null,
+                        onDeletePassword = if (sessionOpen) {
+                            {
+                                showPermanentlyDeletePasswordDialog = true
+                            }
+                        } else null,
+                        onRestorePassword = if (sessionOpen) {
+                            {
+                                showRestorePasswordDialog = true
+                            }
+                        } else null,
+                        updatePassword = { updatedPassword, shouldEncrypt, onSuccess, onFailure ->
+                            coroutineScope.launch {
+                                val updatedPwd = updatedPassword.let {
+                                    if (shouldEncrypt && keychain != null) {
+                                        it.encrypt(keychain.current, keychain)
+                                    } else it
+                                }
+
+                                if (passwordsViewModel.updatePassword(updatedPwd).await()) {
+                                    onSuccess()
+                                } else {
+                                    onFailure()
+                                }
+                            }
+                        }
+                    )
+                }
+            }
         }
     }
 
@@ -158,210 +246,162 @@ fun PasswordDetailsHost(
             contentWindowInsets = { WindowInsets.navigationBars },
             sheetState = modalSheetState
         ) {
-            PasswordDetailsContent(
-                passwordsViewModel = passwordsViewModel,
-                keychain = keychain,
-                sessionOpen = sessionOpen,
-                navController = navController,
-                visiblePasswordId = visiblePassword,
-                onDismiss = {
-                    coroutineScope.launch {
-                        modalSheetState.hide()
-                    }.invokeOnCompletion {
-                        if (!modalSheetState.isVisible) {
-                            onDismiss()
-                        }
-                    }
-                },
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-        }
-    }
-}
-
-@Composable
-fun PasswordDetailsContent(
-    passwordsViewModel: PasswordsViewModel,
-    keychain: CSEv1Keychain?,
-    sessionOpen: Boolean,
-    navController: NavHostController,
-    visiblePasswordId: String?,
-    onDismiss: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val passwordsDecryptionState by passwordsViewModel.passwords.collectAsState()
-    val folderDecryptionState by passwordsViewModel.folders.collectAsState()
-    if (passwordsDecryptionState.isLoading || folderDecryptionState.isLoading) return
-    val passwords = passwordsDecryptionState.decryptedList
-    val folders = folderDecryptionState.decryptedList
-    val shares by passwordsViewModel.shares.collectAsState()
-    val serverSettings by passwordsViewModel.serverSettings.collectAsState()
-
-    val foundPassword = remember(passwords, visiblePasswordId) {
-        passwords.find { it.id == visiblePasswordId }
-    }
-    if (foundPassword == null) {
-        LaunchedEffect(visiblePasswordId) {
-            if (visiblePasswordId != null) {
-                passwordsViewModel.clearVisiblePasswordIf(visiblePasswordId)
-            }
-        }
-        return
-    }
-
-    val baseFolderName = stringResource(R.string.top_level_folder_name)
-    val passwordFolderPath = remember(foundPassword, folders, baseFolderName) {
-        mutableListOf<String>().apply {
-            var nextFolderUuid = foundPassword.folder
-            while (nextFolderUuid != FoldersApi.DEFAULT_FOLDER_UUID) {
-                val nextFolder =
-                    folders.find { it.id == nextFolderUuid }
-                nextFolder?.label?.let {
-                    add(it)
-                }
-                nextFolderUuid = nextFolder?.parent ?: FoldersApi.DEFAULT_FOLDER_UUID
-            }
-            add(baseFolderName)
-        }
-    }
-    // Share info from the owner to this user
-    val shareInfo = remember(shares, foundPassword) {
-        foundPassword.share?.let { shareId -> shares.find { share -> share.id == shareId } }
-    }
-    // Shares from this user to other users
-    val passwordSharesList = remember(shares, foundPassword) {
-        if (foundPassword.shared)
-            shares.filter { it.password == foundPassword.id }
-        else listOf()
-    }
-
-    var showShareDialog by rememberSaveable { mutableStateOf(false) }
-
-    val coroutineScope = rememberCoroutineScope()
-    val context = LocalContext.current
-
-    val deletePasswordErrorText = stringResource(R.string.error_could_not_delete_password)
-    val restorePasswordErrorText = stringResource(R.string.error_could_not_restore_password)
-
-    // The details remember state per password, so a pane reused for another one must start fresh
-    key(foundPassword.id) {
-        PasswordItemContent(
-            password = foundPassword,
-            passwordFolderPath = passwordFolderPath,
-            shareInfo = shareInfo,
-            serverSharingEnabled = serverSettings.serverSharingEnabled,
-            serverReSharingEnabled = serverSettings.serverResharingEnabled,
-            onEditPassword = if (sessionOpen) {
-                {
-                    onDismiss()
-                    navController.navigate("${NCPScreen.PasswordEdit.name}/${foundPassword.id}")
-                }
-            } else null,
-            onDeletePassword = if (sessionOpen) {
-                foundPassword.let {
-                    {
-                        coroutineScope.launch {
-                            if (!passwordsViewModel.deletePassword(
-                                    DeletedPassword(it.id, it.revision)
-                                ).await()) {
-                                Toast.makeText(context, deletePasswordErrorText, Toast.LENGTH_LONG).show()
-                            } else {
-                                onDismiss()
+            if (foundPassword != null) {
+                key(foundPassword.id) {
+                    PasswordItemContent(
+                        password = foundPassword,
+                        passwordFolderPath = passwordFolderPath,
+                        shareInfo = shareInfo,
+                        serverSharingEnabled = serverSettings.serverSharingEnabled,
+                        serverReSharingEnabled = serverSettings.serverResharingEnabled,
+                        onSharePassword = if (sessionOpen) {
+                            {
+                                showShareDialog = true
                             }
-                        }
-                    }
+                        } else null,
+                        onEditPassword = if (sessionOpen) {
+                            {
+                                coroutineScope.launch {
+                                    modalSheetState.hide()
+                                }.invokeOnCompletion {
+                                    if (!modalSheetState.isVisible) {
+                                        onDismiss()
+                                    }
+                                }
+                                navController.navigate("${NCPScreen.PasswordEdit.name}/${foundPassword.id}")
+                            }
+                        } else null,
+                        onDeletePassword = if (sessionOpen) {
+                            {
+                                showPermanentlyDeletePasswordDialog = true
+                            }
+                        } else null,
+                        onRestorePassword = if (sessionOpen) {
+                            {
+                                showRestorePasswordDialog = true
+                            }
+                        } else null,
+                        updatePassword = { updatedPassword, shouldEncrypt, onSuccess, onFailure ->
+                            coroutineScope.launch {
+                                val updatedPwd = updatedPassword.let {
+                                    if (shouldEncrypt && keychain != null) {
+                                        it.encrypt(keychain.current, keychain)
+                                    } else it
+                                }
+
+                                if (passwordsViewModel.updatePassword(updatedPwd).await()) {
+                                    onSuccess()
+                                } else {
+                                    onFailure()
+                                }
+                            }
+
+                        },
+                        modifier = Modifier.padding(bottom = 16.dp)
+                    )
                 }
-            } else null,
-            onRestorePassword = if (sessionOpen) {
-                foundPassword.let {
-                    {
+            }
+        }
+    }
+
+    if (foundPassword != null) {
+        key (foundPassword.id) {
+            if (showShareDialog) {
+                SharePasswordDialog(
+                    passwordId = foundPassword.id,
+                    cseEnabled = foundPassword.cseType == "CSEv1r1",
+                    passwordSharesList = passwordSharesList,
+                    editableByDefault = serverSettings.sharingEditableDefault,
+                    shareableByDefault = serverSettings.sharingResharingDefault,
+                    onCreateShare = { newShare ->
+                        coroutineScope.async {
+                            if (foundPassword.cseType == "CSEv1r1") {
+                                //Disable password CSE
+                                val updatedPassword = UpdatedPassword(
+                                    id = foundPassword.id,
+                                    revision = foundPassword.revision,
+                                    password = foundPassword.password,
+                                    label = foundPassword.label,
+                                    username = foundPassword.username,
+                                    url = foundPassword.url,
+                                    notes = foundPassword.notes,
+                                    customFields = foundPassword.customFields,
+                                    hash = foundPassword.hash,
+                                    cseType = "none",
+                                    cseKey = "",
+                                    folder = foundPassword.folder,
+                                    edited = foundPassword.edited,
+                                    hidden = foundPassword.hidden,
+                                    favorite = foundPassword.favorite
+                                )
+
+                                if (!passwordsViewModel.updatePassword(updatedPassword).await()) {
+                                    return@async false //Could not disable CSE
+                                }
+                            }
+
+                            return@async passwordsViewModel.createShare(newShare).await()
+                        }
+                    },
+                    onUpdateShare = { updatedShare ->
+                        passwordsViewModel.updateShare(updatedShare)
+                    },
+                    onDeleteShare = { deletedShare ->
+                        passwordsViewModel.deleteShare(deletedShare)
+                    },
+                    getRecipients = { query ->
+                        passwordsViewModel.shareRecipientsList(query)
+                    },
+                    getAvatarServiceRequest = {
+                        passwordsViewModel.getAvatarServiceRequest(it)
+                    },
+                    onDismissRequest = {
+                        showShareDialog = false
+                    }
+                )
+            }
+
+            if (showRestorePasswordDialog) {
+                val restorePasswordErrorText = stringResource(R.string.error_could_not_restore_password)
+                RestoreElementDialog (
+                    onConfirmButton = {
+                        showRestorePasswordDialog = false
                         coroutineScope.launch {
                             if (!passwordsViewModel.restorePassword(
-                                    DeletedPassword(it.id, it.revision)
+                                    DeletedPassword(foundPassword.id, foundPassword.revision)
                                 ).await()) {
                                 Toast.makeText(context, restorePasswordErrorText, Toast.LENGTH_LONG).show()
                             } else {
                                 onDismiss()
                             }
                         }
+                    },
+                    onDismissRequest = {
+                        showRestorePasswordDialog = false
                     }
-                }
-            } else null,
-            onSharePassword = {
-                showShareDialog = true
-            },
-            updatePassword = { updatedPassword, shouldEncrypt, onSuccess, onFailure ->
-                coroutineScope.launch {
-                    val updatedPwd = updatedPassword.let {
-                        if (shouldEncrypt && keychain != null) {
-                            it.encrypt(keychain.current, keychain)
-                        } else it
-                    }
+                )
+            }
 
-                    if (passwordsViewModel.updatePassword(updatedPwd).await()) {
-                        onSuccess()
-                    } else {
-                        onFailure()
-                    }
-                }
-
-            },
-            modifier = modifier
-        )
-
-        if (showShareDialog) {
-            SharePasswordDialog(
-                passwordId = foundPassword.id,
-                cseEnabled = foundPassword.cseType == "CSEv1r1",
-                passwordSharesList = passwordSharesList,
-                editableByDefault = serverSettings.sharingEditableDefault,
-                shareableByDefault = serverSettings.sharingResharingDefault,
-                onCreateShare = { newShare ->
-                    coroutineScope.async {
-                        if (foundPassword.cseType == "CSEv1r1") {
-                            //Disable password CSE
-                            val updatedPassword = UpdatedPassword(
-                                id = foundPassword.id,
-                                revision = foundPassword.revision,
-                                password = foundPassword.password,
-                                label = foundPassword.label,
-                                username = foundPassword.username,
-                                url = foundPassword.url,
-                                notes = foundPassword.notes,
-                                customFields = foundPassword.customFields,
-                                hash = foundPassword.hash,
-                                cseType = "none",
-                                cseKey = "",
-                                folder = foundPassword.folder,
-                                edited = 0,
-                                hidden = foundPassword.hidden,
-                                favorite = foundPassword.favorite
-                            )
-
-                            if (!passwordsViewModel.updatePassword(updatedPassword).await()) {
-                                return@async false //Could not disable CSE
+            if (showPermanentlyDeletePasswordDialog) {
+                val deletePasswordErrorText = stringResource(R.string.error_could_not_delete_password)
+                PermanentlyDeleteElementDialog(
+                    onConfirmButton = {
+                        showPermanentlyDeletePasswordDialog = false
+                        coroutineScope.launch {
+                            if (!passwordsViewModel.deletePassword(
+                                    DeletedPassword(foundPassword.id, foundPassword.revision)
+                                ).await()) {
+                                Toast.makeText(context, deletePasswordErrorText, Toast.LENGTH_LONG).show()
+                            } else {
+                                onDismiss()
                             }
                         }
-
-                        return@async passwordsViewModel.createShare(newShare).await()
+                    },
+                    onDismissRequest = {
+                        showPermanentlyDeletePasswordDialog = false
                     }
-                },
-                onUpdateShare = { updatedShare ->
-                    passwordsViewModel.updateShare(updatedShare)
-                },
-                onDeleteShare = { deletedShare ->
-                    passwordsViewModel.deleteShare(deletedShare)
-                },
-                getRecipients = { query ->
-                    passwordsViewModel.shareRecipientsList(query)
-                },
-                getAvatarServiceRequest = {
-                    passwordsViewModel.getAvatarServiceRequest(it)
-                },
-                onDismissRequest = {
-                    showShareDialog = false
-                }
-            )
+                )
+            }
         }
     }
 }
@@ -407,9 +447,6 @@ fun PasswordItemContent(
             listOf()
         }
     }
-
-    var showRestorePasswordDialog by rememberSaveable { mutableStateOf(false) }
-    var showPermanentlyDeletePasswordDialog by rememberSaveable { mutableStateOf(false) }
 
     Column(modifier = modifier) {
         Row(
@@ -474,8 +511,8 @@ fun PasswordItemContent(
                     .weight(1f)
             )
             if (password.trashed) {
-                onRestorePassword?.let {
-                    IconButton(onClick = { showRestorePasswordDialog = true }) {
+                onRestorePassword?.let { onRestorePassword ->
+                    IconButton(onClick = onRestorePassword) {
                         Icon(
                             imageVector = Icons.Default.RestoreFromTrash,
                             contentDescription = stringResource(id = R.string.restore_password),
@@ -483,8 +520,8 @@ fun PasswordItemContent(
                     }
                 }
 
-                onDeletePassword?.let {
-                    IconButton(onClick = { showPermanentlyDeletePasswordDialog = true }) {
+                onDeletePassword?.let { onDeletePassword ->
+                    IconButton(onClick = onDeletePassword) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = stringResource(id = R.string.permanently_delete_password),
@@ -966,30 +1003,6 @@ fun PasswordItemContent(
                 }
             }
         }
-    }
-
-    if (showRestorePasswordDialog) {
-        RestoreElementDialog (
-            onConfirmButton = {
-                showRestorePasswordDialog = false
-                onRestorePassword?.invoke()
-            },
-            onDismissRequest = {
-                showRestorePasswordDialog = false
-            }
-        )
-    }
-
-    if (showPermanentlyDeletePasswordDialog) {
-        PermanentlyDeleteElementDialog(
-            onConfirmButton = {
-                showPermanentlyDeletePasswordDialog = false
-                onDeletePassword?.invoke()
-            },
-            onDismissRequest = {
-                showPermanentlyDeletePasswordDialog = false
-            }
-        )
     }
 }
 
