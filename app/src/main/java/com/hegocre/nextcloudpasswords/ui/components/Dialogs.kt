@@ -126,6 +126,10 @@ import com.hegocre.nextcloudpasswords.data.share.ShareUser
 import com.hegocre.nextcloudpasswords.data.share.UpdatedShare
 import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
 import com.hegocre.nextcloudpasswords.ui.activities.ScannerActivity
+import com.hegocre.nextcloudpasswords.ui.components.common.OutlinedDateTextField
+import com.hegocre.nextcloudpasswords.ui.components.common.OutlinedSecureTextFieldWithCaption
+import com.hegocre.nextcloudpasswords.ui.components.common.RemoteIcon
+import com.hegocre.nextcloudpasswords.ui.components.common.rememberDateTextFieldState
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -172,7 +176,7 @@ fun MasterPasswordDialog(
                 OutlinedSecureTextFieldWithCaption(
                     state = masterPasswordTextState,
                     textObfuscationMode = if (showPassword) TextObfuscationMode.Visible
-                        else TextObfuscationMode.System,
+                    else TextObfuscationMode.System,
                     keyboardType = KeyboardType.Password,
                     label = stringResource(R.string.dialog_master_password_title),
                     trailingIcon = {

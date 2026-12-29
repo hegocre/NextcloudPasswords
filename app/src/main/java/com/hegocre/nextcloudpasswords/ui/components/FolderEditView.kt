@@ -46,6 +46,8 @@ import androidx.compose.ui.unit.dp
 import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.FoldersApi
 import com.hegocre.nextcloudpasswords.data.folder.Folder
+import com.hegocre.nextcloudpasswords.ui.components.common.OutlinedClickableTextField
+import com.hegocre.nextcloudpasswords.ui.components.common.readableFormWidth
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.ui.theme.favoriteColor
 import kotlinx.coroutines.android.awaitFrame
@@ -202,11 +204,13 @@ fun EditableFolderView(
             OutlinedClickableTextField(
                 state = editableFolderState.parent,
                 outputTransformation = {
-                    val label = if (editableFolderState.parent.text == FoldersApi.DEFAULT_FOLDER_UUID) {
-                        homeLabel
-                    } else {
-                        folders.firstOrNull { it.id == editableFolderState.parent.text }?.label ?: homeLabel
-                    }
+                    val label =
+                        if (editableFolderState.parent.text == FoldersApi.DEFAULT_FOLDER_UUID) {
+                            homeLabel
+                        } else {
+                            folders.firstOrNull { it.id == editableFolderState.parent.text }?.label
+                                ?: homeLabel
+                        }
                     replace(0, length, label)
                 },
                 label = stringResource(id = R.string.folder_attr_parent_folder),

@@ -75,6 +75,8 @@ import com.hegocre.nextcloudpasswords.utils.common.isValidEmail
 import com.hegocre.nextcloudpasswords.utils.common.isValidURL
 import com.hegocre.nextcloudpasswords.services.autofill.AutofillData
 import com.hegocre.nextcloudpasswords.data.otp.OTP
+import com.hegocre.nextcloudpasswords.ui.components.common.OutlinedClickableTextField
+import com.hegocre.nextcloudpasswords.ui.components.common.readableFormWidth
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.launch
@@ -467,11 +469,13 @@ fun EditablePasswordView(
             OutlinedClickableTextField(
                 state = editablePasswordState.folder,
                 outputTransformation = {
-                    val label = if (editablePasswordState.folder.text == FoldersApi.DEFAULT_FOLDER_UUID) {
-                        topLevelFolderLabel
-                    } else {
-                        folders.firstOrNull { it.id == editablePasswordState.folder.text }?.label ?: topLevelFolderLabel
-                    }
+                    val label =
+                        if (editablePasswordState.folder.text == FoldersApi.DEFAULT_FOLDER_UUID) {
+                            topLevelFolderLabel
+                        } else {
+                            folders.firstOrNull { it.id == editablePasswordState.folder.text }?.label
+                                ?: topLevelFolderLabel
+                        }
                     replace(0, length, label)
                 },
                 label = stringResource(id = R.string.folder),

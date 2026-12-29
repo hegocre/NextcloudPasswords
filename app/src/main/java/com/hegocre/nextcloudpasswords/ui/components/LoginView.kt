@@ -76,6 +76,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.core.content.ContextCompat
+import com.hegocre.nextcloudpasswords.ui.components.common.OutlinedTextFieldWithCaption
 import com.hegocre.nextcloudpasswords.utils.network.isDeviceLocalAddress
 import com.hegocre.nextcloudpasswords.utils.network.OkHttpRequest
 import java.io.ByteArrayInputStream

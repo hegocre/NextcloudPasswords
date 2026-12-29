@@ -84,6 +84,8 @@ import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.services.autofill.AutofillData
+import com.hegocre.nextcloudpasswords.ui.components.common.RemoteIcon
+import com.hegocre.nextcloudpasswords.ui.components.common.readableFormWidth
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 

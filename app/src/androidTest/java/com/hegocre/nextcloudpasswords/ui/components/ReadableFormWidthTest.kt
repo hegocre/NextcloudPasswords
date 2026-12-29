@@ -9,6 +9,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.hegocre.nextcloudpasswords.ui.components.common.readableFormWidth
 import org.junit.Rule
 import org.junit.Test
 

@@ -75,6 +75,7 @@ import com.hegocre.nextcloudpasswords.ui.theme.statusGood
 import com.hegocre.nextcloudpasswords.ui.theme.statusWeak
 import com.hegocre.nextcloudpasswords.data.otp.OTP
 import com.hegocre.nextcloudpasswords.data.otp.OTP.Companion.formatOtp
+import com.hegocre.nextcloudpasswords.ui.components.common.RemoteIcon
 import com.hegocre.nextcloudpasswords.utils.common.copyToClipboard
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json

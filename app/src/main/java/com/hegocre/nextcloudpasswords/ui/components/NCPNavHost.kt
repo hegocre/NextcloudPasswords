@@ -54,6 +54,8 @@ import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
 import com.hegocre.nextcloudpasswords.utils.crypto.encryptValue
 import com.hegocre.nextcloudpasswords.utils.crypto.sha1Hash
 import com.hegocre.nextcloudpasswords.services.autofill.AutofillData
+import com.hegocre.nextcloudpasswords.ui.components.common.FullScreenLoadingIndicator
+import com.hegocre.nextcloudpasswords.ui.components.common.PullToRefreshBody
 import com.hegocre.nextcloudpasswords.utils.common.copyToClipboard
 import com.hegocre.nextcloudpasswords.utils.security.AppLockHelper
 import kotlinx.coroutines.Dispatchers
@@ -195,7 +197,8 @@ fun NCPNavHost(
                                             ?.let {
                                                 AutofillReplyEffect(
                                                     awaitUnlocked = {
-                                                        AppLockHelper.getInstance(context).awaitUnlocked()
+                                                        AppLockHelper.getInstance(context)
+                                                            .awaitUnlocked()
                                                     }
                                                 ) {
                                                     if (PreferencesManager.getInstance(context)
@@ -211,7 +214,11 @@ fun NCPNavHost(
                                                             }
                                                         }
                                                     }
-                                                    replyAutofill(it.label, it.username, it.password)
+                                                    replyAutofill(
+                                                        it.label,
+                                                        it.username,
+                                                        it.password
+                                                    )
                                                 }
                                             }
                                             ?: NoContentText()
@@ -269,7 +276,11 @@ fun NCPNavHost(
                                                     navController.navigate("${NCPScreen.PasswordEdit.name}/${it.id}")
                                             },
                                             shouldShowIcon = shouldShowIcon,
-                                            getFaviconServiceRequest = { passwordsViewModel.getFaviconServiceRequest(it) },
+                                            getFaviconServiceRequest = {
+                                                passwordsViewModel.getFaviconServiceRequest(
+                                                    it
+                                                )
+                                            },
                                         )
                                     }
                                 }
@@ -307,7 +318,11 @@ fun NCPNavHost(
                                                     navController.navigate("${NCPScreen.PasswordEdit.name}/${it.id}")
                                             },
                                             shouldShowIcon = shouldShowIcon,
-                                            getFaviconServiceRequest = { passwordsViewModel.getFaviconServiceRequest(it) },
+                                            getFaviconServiceRequest = {
+                                                passwordsViewModel.getFaviconServiceRequest(
+                                                    it
+                                                )
+                                            },
                                         )
                                     }
                                 }
@@ -362,7 +377,11 @@ fun NCPNavHost(
                                                     navController.navigate("${NCPScreen.FolderEdit.name}/${it.id}")
                                             },
                                             shouldShowIcon = shouldShowIcon,
-                                            getFaviconServiceRequest = { passwordsViewModel.getFaviconServiceRequest(it) },
+                                            getFaviconServiceRequest = {
+                                                passwordsViewModel.getFaviconServiceRequest(
+                                                    it
+                                                )
+                                            },
                                         )
                                     }
                                 }
@@ -399,7 +418,11 @@ fun NCPNavHost(
                                                     navController.navigate("${NCPScreen.PasswordEdit.name}/${it.id}")
                                             },
                                             shouldShowIcon = shouldShowIcon,
-                                            getFaviconServiceRequest = { passwordsViewModel.getFaviconServiceRequest(it) },
+                                            getFaviconServiceRequest = {
+                                                passwordsViewModel.getFaviconServiceRequest(
+                                                    it
+                                                )
+                                            },
                                             updatePassword = updatePassword
                                         )
                                     }
@@ -464,7 +487,11 @@ fun NCPNavHost(
                                                     navController.navigate("${NCPScreen.FolderEdit.name}/${it.id}")
                                             },
                                             shouldShowIcon = shouldShowIcon,
-                                            getFaviconServiceRequest = { passwordsViewModel.getFaviconServiceRequest(it) },
+                                            getFaviconServiceRequest = {
+                                                passwordsViewModel.getFaviconServiceRequest(
+                                                    it
+                                                )
+                                            },
                                         )
                                     }
                                 }
@@ -857,7 +884,11 @@ fun NCPNavHost(
                                             passwords = trashedPasswordList,
                                             onPasswordClick = onPasswordClick,
                                             shouldShowIcon = shouldShowIcon,
-                                            getFaviconServiceRequest = { passwordsViewModel.getFaviconServiceRequest(it) },
+                                            getFaviconServiceRequest = {
+                                                passwordsViewModel.getFaviconServiceRequest(
+                                                    it
+                                                )
+                                            },
                                         )
                                     }
                                 }
