@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.os.SystemClock
 import android.service.autofill.Dataset
 import android.service.autofill.FillResponse
 import android.view.WindowManager
@@ -31,6 +32,7 @@ import java.util.UUID
 @RequiresApi(30)
 class OtpFillActivity : FragmentActivity() {
     private var showing = false
+    private var biometricAt: Long? = null
 
     companion object {
         fun offer(context: Context, pkg: String, id: AutofillId, spec: InlinePresentationSpec?): FillResponse {
@@ -62,18 +64,40 @@ class OtpFillActivity : FragmentActivity() {
         val prompt = BiometricPrompt(this, object : BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence) = finish()
             override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                if (result.authenticationType == BiometricPrompt.AUTHENTICATION_RESULT_TYPE_BIOMETRIC) {
+                    biometricAt = SystemClock.elapsedRealtime()
+                }
                 lifecycleScope.launch { choose(pkg, id) }
             }
         })
         if (savedInstanceState != null) return finish()
-        prompt.authenticate(BiometricPrompt.PromptInfo.Builder().setTitle(getString(R.string.otp_fill_choose))
-            .setSubtitle(pkg).setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL).build())
+        lifecycleScope.launch {
+            val prefs = PreferencesManager.getInstance(applicationContext)
+            if (!UserController.getInstance(applicationContext).isLoggedIn) {
+                return@launch stopWith(R.string.otp_fill_sign_in)
+            }
+            val locked = prefs.getHasAppLock().first() && AppLockHelper.getInstance(applicationContext).isLocked.value
+            val info = BiometricPrompt.PromptInfo.Builder().setTitle(getString(R.string.otp_fill_choose))
+                .setSubtitle(pkg)
+            if (locked) {
+                if (!prefs.getHasBiometricAppLock().first()) return@launch stopWith(R.string.otp_fill_locked)
+                info.setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG)
+                    .setNegativeButtonText(getString(android.R.string.cancel))
+            } else {
+                info.setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL)
+            }
+            if (!isFinishing && !isDestroyed) prompt.authenticate(info.build())
+        }
     }
 
     private suspend fun unlocked(): Boolean {
         val prefs = PreferencesManager.getInstance(applicationContext)
-        return UserController.getInstance(applicationContext).isLoggedIn &&
-            (!prefs.getHasAppLock().first() || !AppLockHelper.getInstance(applicationContext).isLocked.value)
+        return otpAccessAllowed(
+            loggedIn = UserController.getInstance(applicationContext).isLoggedIn,
+            locked = prefs.getHasAppLock().first() && AppLockHelper.getInstance(applicationContext).isLocked.value,
+            biometricEnabled = prefs.getHasBiometricAppLock().first(),
+            biometricAge = biometricAt?.let { SystemClock.elapsedRealtime() - it }
+        )
     }
 
     private fun stopWith(message: Int) {
@@ -95,7 +119,7 @@ class OtpFillActivity : FragmentActivity() {
         AlertDialog.Builder(this).setTitle(getString(R.string.otp_fill_target, pkg))
             .setItems(entries.map { it.label + " · " + it.username }.toTypedArray()) { _, index ->
                 lifecycleScope.launch {
-                    if (!unlocked() || keys !== api.csEv1Keychain.value) return@launch finish()
+                    if (!unlocked() || keys !== api.csEv1Keychain.value) return@launch stopWith(R.string.otp_fill_expired)
                     val (code, expiry) = entries[index].getOTP()
                     if (code != null && expiry != null && expiry > System.currentTimeMillis()) {
                         val data = dataset(this@OtpFillActivity, id, null, code).build()
@@ -111,7 +135,12 @@ class OtpFillActivity : FragmentActivity() {
     }
 
     override fun onStop() {
+        biometricAt = null
         if (showing) finish()
         super.onStop()
     }
 }
+
+// A fresh strong biometric authorizes only this chooser. Never unlock the whole vault.
+internal fun otpAccessAllowed(loggedIn: Boolean, locked: Boolean, biometricEnabled: Boolean, biometricAge: Long?) =
+    loggedIn && (!locked || (biometricEnabled && biometricAge != null && biometricAge in 0L until 60_000L))

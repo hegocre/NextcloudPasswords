@@ -1,6 +1,8 @@
 <resources>
     <string name="otp_fill_choose">Choose a one-time code</string>
     <string name="otp_fill_target">Send a sign-in code to %1$s</string>
-    <string name="otp_fill_locked">Unlock Passwords and try again.</string>
+    <string name="otp_fill_locked">Unlock Passwords with your app PIN or enable biometric unlock in the app.</string>
+    <string name="otp_fill_sign_in">Sign in to Passwords first.</string>
+    <string name="otp_fill_expired">Authorization expired. Select the one-time code again.</string>
     <string name="otp_fill_empty">No private time-based codes available.</string>
 </resources>

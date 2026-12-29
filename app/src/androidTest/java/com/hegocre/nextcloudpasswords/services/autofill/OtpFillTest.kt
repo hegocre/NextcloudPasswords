@@ -8,6 +8,18 @@ import org.junit.Test
 
 @SdkSuppress(minSdkVersion = 30)
 class OtpFillTest {
+    @Test fun lockedVaultRequiresOptedInFreshBiometric() {
+        assertTrue(otpAccessAllowed(true, true, true, 0L))
+        assertTrue(otpAccessAllowed(true, true, true, 59_999L))
+        assertFalse(otpAccessAllowed(true, true, true, 60_000L))
+        assertFalse(otpAccessAllowed(true, true, true, -1L))
+        assertFalse(otpAccessAllowed(true, true, true, null))
+        assertFalse(otpAccessAllowed(true, true, false, 1L))
+        assertFalse(otpAccessAllowed(false, true, true, 1L))
+        assertTrue(otpAccessAllowed(true, false, false, null))
+        assertFalse(otpAccessAllowed(false, false, false, null))
+    }
+
     @Test fun offerSurvivesAndroidParcelRoundTrip() {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         instrumentation.runOnMainSync {
