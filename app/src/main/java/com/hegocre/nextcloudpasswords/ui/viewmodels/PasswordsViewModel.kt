@@ -547,6 +547,31 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun updatePasswordAndCreateShare(updatedPassword: UpdatedPassword, newShare: NewShare): Deferred<Boolean> {
+        return viewModelScope.async {
+            _isUpdating.value = true
+            try {
+                if (!apiController.updatePassword(updatedPassword)) {
+                    _isUpdating.value = false
+                    return@async false
+                }
+                if (!apiController.createShare(newShare)) {
+                    _isUpdating.value = false
+                    sync() //Prevent stale state if second step fails
+                    return@async false
+                }
+            } catch (e: CancellationException) {
+                throw e                       // never convert cancellation into "false"
+            } catch (_: Exception) {
+                return@async false
+            } finally {
+                _isUpdating.value = false
+            }
+            sync()
+            true
+        }
+    }
+
     fun updateShare(updatedShare: UpdatedShare): Deferred<Boolean> {
         return viewModelScope.async {
             _isUpdating.value = true

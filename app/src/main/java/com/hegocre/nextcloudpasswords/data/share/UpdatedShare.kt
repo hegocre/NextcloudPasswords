@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class UpdatedShare(
     val id: String,
-    val expires: Int? = null,
+    val expires: Long? = null,
     val editable: Boolean = false,
     val shareable: Boolean = false
 )

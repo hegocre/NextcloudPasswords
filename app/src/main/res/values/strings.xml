@@ -210,4 +210,5 @@
     <string name="error_could_not_create_share">Could not create share</string>
     <string name="error_could_not_update_share">Could not update share</string>
     <string name="message_delete_share_with">Are you sure you want to delete the share with %1$s?</string>
+    <string name="password_shared_null_placeholder">a user</string>
 </resources>

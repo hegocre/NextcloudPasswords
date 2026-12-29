@@ -31,7 +31,7 @@ data class Share(
     val id: String,
     val created: Int,
     val updated: Int,
-    val expires: Int?,
+    val expires: Long?,
     val editable: Boolean,
     val shareable: Boolean,
     val updatePending: Boolean,

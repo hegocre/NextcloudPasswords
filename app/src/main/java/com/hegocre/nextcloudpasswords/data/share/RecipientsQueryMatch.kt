@@ -1,5 +1,7 @@
 package com.hegocre.nextcloudpasswords.data.share
 
+import android.os.Parcelable
+import kotlinx.parcelize.Parcelize
 import kotlinx.serialization.Serializable
 
 /**
@@ -11,10 +13,11 @@ import kotlinx.serialization.Serializable
  * @property type The type of the matching element (either "user" or "group").
  * @property context Additional information about the match.
  */
+@Parcelize
 @Serializable
 data class RecipientsQueryMatch(
     val id: String,
     val name: String,
     val type: String,
     val context: String
-)
+) : Parcelable

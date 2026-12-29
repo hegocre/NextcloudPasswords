@@ -136,6 +136,7 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -1410,7 +1411,7 @@ fun SharePasswordDialog(
     val resources = LocalResources.current
 
     var editingShare by rememberSaveable { mutableStateOf<Share?>(null) }
-    var creatingShare by rememberSaveable { mutableStateOf<ShareUser?>(null) }
+    var creatingShare by rememberSaveable { mutableStateOf<RecipientsQueryMatch?>(null) }
     var deletingShare by rememberSaveable { mutableStateOf<Share?>(null) }
 
     var isUpdating by remember { mutableStateOf(false) }
@@ -1471,7 +1472,7 @@ fun SharePasswordDialog(
                             save = { it.toList() },
                             restore = { it.toMutableStateList() }
                         )
-                    ) { mutableStateListOf<ShareUser>() }
+                    ) { mutableStateListOf<RecipientsQueryMatch>() }
                     val currentShares by rememberUpdatedState(passwordSharesList)
                     val filteredCandidatesList by remember {
                         derivedStateOf {
@@ -1494,7 +1495,7 @@ fun SharePasswordDialog(
                                     val recipients = getRecipients(username).await()
                                     candidatesList.clear()
                                     if (recipients?.isNotEmpty() == true) {
-                                        candidatesList.addAll(recipients.map { ShareUser(it.id, it.name) })
+                                        candidatesList.addAll(recipients)
                                     }
                                     isLoadingSearchCandidates = false
                                     menuExpanded = true
@@ -1673,10 +1674,17 @@ fun SharePasswordDialog(
                             }
 
                             val (editable, setEditable) = rememberSaveable { mutableStateOf(share.editable) }
-                            val (shareable, setShareable) = rememberSaveable { mutableStateOf(share.shareable && serverResharingEnabled) }
+                            val (shareable, setShareable) = rememberSaveable { mutableStateOf(share.shareable) }
                             val expiryDateState = rememberDateTextFieldState(
                                 initialDateMillis = share.expires?.let { it * 1000L },
-                                minDateMillis = remember { System.currentTimeMillis() }
+                                minDateMillis = remember {
+                                    Calendar.getInstance().apply {
+                                        set(Calendar.HOUR_OF_DAY, 0)
+                                        set(Calendar.MINUTE, 0)
+                                        set(Calendar.SECOND, 0)
+                                        set(Calendar.MILLISECOND, 0)
+                                    }.timeInMillis
+                                }
                             )
 
                             Column(modifier = Modifier.padding(horizontal = 18.dp)) {
@@ -1725,7 +1733,7 @@ fun SharePasswordDialog(
                                                 id = share.id,
                                                 editable = editable,
                                                 shareable = shareable,
-                                                expires = expiryDateState.selectedDateMillis?.let { (it / 1000L).toInt() }
+                                                expires = expiryDateState.selectedDateMillis?.let { it / 1000L }
                                             )).await()
                                             isUpdating = false
                                             if (updated) {
@@ -1746,7 +1754,7 @@ fun SharePasswordDialog(
 
                         }
 
-                        creatingShare?.let { shareUser ->
+                        creatingShare?.let { shareRecipient ->
                             BackHandler {
                                 if (!isUpdating) {
                                     creatingShare = null
@@ -1756,7 +1764,14 @@ fun SharePasswordDialog(
                             val (editable, setEditable) = rememberSaveable { mutableStateOf(editableByDefault) }
                             val (shareable, setShareable) = rememberSaveable { mutableStateOf(shareableByDefault && serverResharingEnabled) }
                             val expiryDateState = rememberDateTextFieldState(
-                                minDateMillis = remember { System.currentTimeMillis() }
+                                minDateMillis = remember {
+                                    Calendar.getInstance().apply {
+                                        set(Calendar.HOUR_OF_DAY, 0)
+                                        set(Calendar.MINUTE, 0)
+                                        set(Calendar.SECOND, 0)
+                                        set(Calendar.MILLISECOND, 0)
+                                    }.timeInMillis
+                                }
                             )
 
                             if (cseEnabled) {
@@ -1819,10 +1834,11 @@ fun SharePasswordDialog(
                                         coroutineScope.launch {
                                             val created = onCreateShare(NewShare(
                                                 password = passwordId,
-                                                receiver = shareUser.id,
+                                                receiver = shareRecipient.id,
                                                 editable = editable,
                                                 shareable = shareable,
-                                                expires = expiryDateState.selectedDateMillis?.let { (it / 1000).toInt() }
+                                                expires = expiryDateState.selectedDateMillis?.let { it / 1000 },
+                                                type = shareRecipient.type
                                             )).await()
                                             isUpdating = false
                                             if (created) {

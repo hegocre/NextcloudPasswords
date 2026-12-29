@@ -67,7 +67,6 @@ import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.TimeZone
 import kotlinx.coroutines.awaitCancellation
 import okhttp3.Credentials
 
@@ -297,7 +296,7 @@ class DateTextFieldState(
         patternWithDelimiters = withDelimiters
         patternWithoutDelimiters = withoutDelimiters
         displayPattern = withDelimiters.uppercase(locale)
-        dateFormat = createUtcDateFormat(withoutDelimiters, locale)
+        dateFormat = createDateFormat(withoutDelimiters, locale)
         outputTransformation = DateOutputTransformation(withDelimiters)
     }
 
@@ -340,7 +339,7 @@ fun rememberDateTextFieldState(
     val initialText = remember(initialDateMillis, locale) {
         initialDateMillis?.let { millis ->
             val (_, patternWithoutDelimiters) = buildDateInputPattern(locale)
-            createUtcDateFormat(patternWithoutDelimiters, locale).format(Date(millis))
+            createDateFormat(patternWithoutDelimiters, locale).format(Date(millis))
         }.orEmpty()
     }
     val textFieldState = rememberTextFieldState(initialText = initialText)
@@ -353,10 +352,9 @@ fun rememberDateTextFieldState(
     }
 }
 
-private fun createUtcDateFormat(patternWithoutDelimiters: String, locale: Locale): SimpleDateFormat =
+private fun createDateFormat(patternWithoutDelimiters: String, locale: Locale): SimpleDateFormat =
     SimpleDateFormat(patternWithoutDelimiters, locale).apply {
         isLenient = false
-        timeZone = TimeZone.getTimeZone("UTC")
     }
 
 @Composable

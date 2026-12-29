@@ -84,7 +84,8 @@ class ShareApi private constructor(private var server: Server) {
     ): Result<List<RecipientsQueryMatch>> {
         val query = RecipientsQuery(
             search = query,
-            limit = 5
+            limit = 5,
+            withGroups = false
         )
 
         return try {

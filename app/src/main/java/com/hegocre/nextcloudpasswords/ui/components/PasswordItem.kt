@@ -163,7 +163,7 @@ fun PasswordDetailsHost(
     // Shares from this user to other users
     val passwordSharesList = remember(shares, foundPassword) {
         if (foundPassword?.shared == true)
-            shares.filter { it.password == foundPassword.id }
+            shares.filter { it.password == foundPassword.id && it.id != foundPassword.share }
         else listOf()
     }
 
@@ -336,12 +336,12 @@ fun PasswordDetailsHost(
                                     favorite = foundPassword.favorite
                                 )
 
-                                if (!passwordsViewModel.updatePassword(updatedPassword).await()) {
-                                    return@async false //Could not disable CSE
-                                }
+                                passwordsViewModel.updatePasswordAndCreateShare(
+                                    updatedPassword, newShare
+                                ).await()
+                            } else {
+                                passwordsViewModel.createShare(newShare).await()
                             }
-
-                            return@async passwordsViewModel.createShare(newShare).await()
                         }
                     },
                     onUpdateShare = { updatedShare ->
@@ -369,7 +369,7 @@ fun PasswordDetailsHost(
                         showRestorePasswordDialog = false
                         coroutineScope.launch {
                             if (!passwordsViewModel.restorePassword(
-                                    DeletedPassword(foundPassword.id, foundPassword.revision)
+                                    DeletedPassword(foundPassword.id, if (foundPassword.share != null) null else foundPassword.revision)
                                 ).await()) {
                                 Toast.makeText(context, restorePasswordErrorText, Toast.LENGTH_LONG).show()
                             } else {
@@ -531,8 +531,8 @@ fun PasswordItemContent(
                 }
             } else {
                 if (serverSharingEnabled && !password.hidden) {
-                    if ((shareInfo != null && shareInfo.shareable && serverReSharingEnabled) ||
-                        (shareInfo == null)) {
+                    if ((password.share != null && shareInfo?.shareable == true && serverReSharingEnabled) ||
+                        (password.share == null)) {
                         onSharePassword?.let {
                             IconButton(onClick = it) {
                                 Icon(
@@ -549,6 +549,15 @@ fun PasswordItemContent(
                             Icon(
                                 imageVector = Icons.Default.Edit,
                                 contentDescription = stringResource(id = R.string.action_edit_password),
+                            )
+                        }
+                    }
+                } else {
+                    onDeletePassword?.let { onDeletePassword ->
+                        IconButton(onClick = onDeletePassword) {
+                            Icon(
+                                imageVector = Icons.Default.Delete,
+                                contentDescription = stringResource(id = R.string.permanently_delete_password),
                             )
                         }
                     }
@@ -586,7 +595,7 @@ fun PasswordItemContent(
                 )
             }
 
-            shareInfo?.let { shareInfo ->
+            if (password.share != null) {
                 item(key = "${password.id}_shareInfo") {
                     Surface(
                         modifier = Modifier.fillParentMaxWidth()
@@ -598,7 +607,7 @@ fun PasswordItemContent(
                         Text(
                             text = stringResource(
                                 R.string.password_shared_by,
-                                shareInfo.owner.name),
+                                shareInfo?.owner?.name ?: stringResource(R.string.password_shared_null_placeholder)),
                             modifier = Modifier.padding(all = 12.dp),
                             style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)
                         )

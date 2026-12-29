@@ -119,11 +119,11 @@ class ShareDatabaseTest {
 
         shareDatabaseDao.insertShare(share)
 
-        val updatedTime = shareDatabaseDao.getShareUpdated("share-1")
-        assertEquals(2500, updatedTime)
+        val updatedShare = shareDatabaseDao.getShare("share-1")
+        assertEquals(2500, updatedShare?.updated)
 
-        val nonExistentTime = shareDatabaseDao.getShareUpdated("non-existent")
-        assertNull(nonExistentTime)
+        val nonExistentShare = shareDatabaseDao.getShare("non-existent")
+        assertNull(nonExistentShare)
     }
 
     @Test
