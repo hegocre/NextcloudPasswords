@@ -70,6 +70,8 @@ internal object PasskeyPrf {
             if (values.has("second")) results.put("second", evaluate(values.get("second")))
             result.put("results", results)
         }
+        // A capability query without evaluation inputs yields no assertion output.
+        if (!create && values == null) return output
         return output.put("prf", result)
     }
 }

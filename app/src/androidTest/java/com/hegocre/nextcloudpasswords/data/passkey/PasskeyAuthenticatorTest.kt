@@ -2,6 +2,7 @@ package com.hegocre.nextcloudpasswords.data.passkey
 
 import android.util.Base64
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -73,6 +74,40 @@ class PasskeyAuthenticatorTest {
             )
         )
         // Cross-verify with JCA Ed25519 public key? Skipped because AndroidKeyStore intercepts Ed25519 on API 35.
+    }
+
+    @Test
+    fun nativeChallengesHaveCanonicalEncodingAndPreserveOrigin() {
+        val origin = "android:apk-key-hash:fixture"
+        for (operation in listOf("create", "get")) {
+            for (input in listOf("-_8", "-_8=", "+/8=", "+/8")) {
+                val options = JSONObject().put("challenge", input)
+                val data = JSONObject(clientData(operation, options, origin, null).decodeToString())
+                assertEquals("-_8", data.getString("challenge"))
+                assertEquals("webauthn.$operation", data.getString("type"))
+                assertEquals(origin, data.getString("origin"))
+                assertFalse(data.getBoolean("crossOrigin"))
+            }
+        }
+        for (bad in listOf("", "A", "AQ=", "A B", "+_8=", "AB==", 42)) {
+            assertThrows(IllegalArgumentException::class.java) {
+                clientData("get", JSONObject().put("challenge", bad), origin, null)
+            }
+        }
+        assertEquals("{}", clientData("get", JSONObject(), "https://example.test", ByteArray(32))
+            .decodeToString())
+    }
+
+    @Test
+    fun prfCapabilityQueryDoesNotReturnAnEmptyResultDuringAuthentication() {
+        val request = JSONObject("""{"extensions":{"prf":{}}}""")
+        val created = PasskeyAuthenticator.register("example.test", "fixture", "AQ", byteArrayOf(1),
+            request = request)
+        assertTrue(created.response.getJSONObject("clientExtensionResults").getJSONObject("prf")
+            .getBoolean("enabled"))
+        val assertion = PasskeyAuthenticator.authenticate(created.material, "example.test",
+            byteArrayOf(2), request = request)
+        assertFalse(assertion.getJSONObject("clientExtensionResults").has("prf"))
     }
 
     private fun decode(value: String) = Base64.decode(value, Base64.URL_SAFE)

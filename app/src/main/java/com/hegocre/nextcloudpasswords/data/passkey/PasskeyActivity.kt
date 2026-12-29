@@ -3,6 +3,7 @@ package com.hegocre.nextcloudpasswords.data.passkey
 import android.app.KeyguardManager
 import android.content.Intent
 import android.os.Bundle
+import android.util.Base64
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -115,10 +116,23 @@ class PasskeyActivity : ComponentActivity() {
             result, GetCredentialResponse(PublicKeyCredential(response.toString()))
         )
     }
+}
 
-    private fun clientData(operation: String, options: JSONObject, origin: String, hash: ByteArray?): ByteArray =
-        if (hash != null) "{}".encodeToByteArray() else
-        JSONObject().put("type", "webauthn.$operation")
-            .put("challenge", options.getString("challenge"))
-            .put("origin", origin).put("crossOrigin", false).toString().encodeToByteArray()
+private val challengeEncoding = Regex("(?:[A-Za-z0-9_-]+|[A-Za-z0-9+/]+)={0,2}")
+
+/** Native callers pass encoded bytes. WebAuthn requires the unpadded base64url
+ * representation of those bytes in the signed CollectedClientData. */
+internal fun clientData(operation: String, options: JSONObject, origin: String, hash: ByteArray?): ByteArray {
+    if (hash != null) return "{}".encodeToByteArray() // Verified browsers supply their own hash.
+    require(operation == "create" || operation == "get")
+    val raw = options.get("challenge")
+    require(raw is String && challengeEncoding.matches(raw))
+    if ('=' in raw) require(raw.length % 4 == 0)
+    val url = raw.replace('+', '-').replace('/', '_').trimEnd('=')
+    val flags = Base64.URL_SAFE or Base64.NO_PADDING or Base64.NO_WRAP
+    val canonical = Base64.encodeToString(Base64.decode(url, flags), flags)
+    require(canonical == url)
+    return JSONObject().put("type", "webauthn.$operation")
+        .put("challenge", canonical)
+        .put("origin", origin).put("crossOrigin", false).toString().encodeToByteArray()
 }
