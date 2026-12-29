@@ -341,6 +341,23 @@ class ApiController private constructor(context: Context) {
         }
     }
 
+    internal suspend fun revisionHistory(id: String): Result<String> = executeWithSessionRetry { code ->
+        withContext(Dispatchers.IO) {
+            OkHttpRequest.getInstance().post(
+                sUrl = server.url + "/index.php/apps/passwords/api/1.0/password/show",
+                sessionCode = code, username = server.username, password = server.password,
+                body = org.json.JSONObject().put("id", id).put("details", "revisions").toString(),
+                mediaType = OkHttpRequest.JSON
+            ).use { response ->
+                when (response.code) {
+                    200 -> Result.Success(response.body.string())
+                    412 -> Result.Error(Error.API_NO_SESSION)
+                    else -> Result.Error(Error.API_BAD_RESPONSE)
+                }
+            }
+        }
+    }
+
     /**
      * Gets a list of the user passwords via the [PasswordsApi] class. This can only be called when a
      * session is open, otherwise an error is thrown.

@@ -1,0 +1,23 @@
+<resources>
+    <string name="history_title">Änderungsverlauf</string>
+    <string name="history_partial">Einige Versionen konnten nicht entschlüsselt werden.</string>
+    <string name="history_stale">Der Eintrag wurde inzwischen geändert. Bitte vor dem Übernehmen synchronisieren.</string>
+    <string name="history_empty">Keine früheren Werte gefunden.</string>
+    <string name="history_local">Nur lokale Zwischenstände bis zur nächsten Synchronisierung.</string>
+    <string name="history_unavailable">Verlauf nicht verfügbar. Prüfe Verbindung und Tresor und versuche es erneut.</string>
+    <string name="history_folder_missing">Ordner nicht mehr verfügbar</string>
+    <string name="history_blank">Leer</string>
+    <string name="history_yes">Ja</string>
+    <string name="history_no">Nein</string>
+    <string name="history_show">Wert anzeigen</string>
+    <string name="history_hide">Wert verbergen</string>
+    <string name="history_copy">Früheren Wert kopieren</string>
+    <string name="history_use">Übernehmen</string>
+    <string name="history_close">Schließen</string>
+    <string name="history_back">Zurück</string>
+    <string name="history_retry">Erneut laden</string>
+    <string name="history_question">„%1$s“ wiederherstellen?</string>
+    <string name="history_explain">Nur dieses Feld wird im Tresor ersetzt. Alle anderen Felder bleiben erhalten. Die Anmeldung beim jeweiligen Dienst ändert sich dadurch nicht.</string>
+    <string name="history_failed">Wert konnte nicht übernommen werden. Bitte synchronisieren und erneut versuchen.</string>
+    <string name="history_saved">Feld im Tresor übernommen</string>
+</resources>

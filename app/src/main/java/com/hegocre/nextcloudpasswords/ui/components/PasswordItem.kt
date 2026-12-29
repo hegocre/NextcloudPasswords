@@ -228,6 +228,7 @@ fun PasswordDetailsContent(
         PasswordItemContent(
             password = foundPassword,
             passwordFolderPath = passwordFolderPath,
+            historyFolders = folders.associate { it.id to it.label },
             onEditPassword = if (sessionOpen) {
                 {
                     onDismiss()
@@ -293,7 +294,8 @@ fun PasswordItemContent(
     onDeletePassword: (() -> Unit)?,
     onRestorePassword: (() -> Unit)?,
     updatePassword: (updatedPassword: UpdatedPassword, shouldEncrypt: Boolean, onSuccess: () -> Unit, onFailure: () -> Unit) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    historyFolders: Map<String, String> = emptyMap()
 ) {
     val context = LocalContext.current
     val copiedText = stringResource(R.string.copied)
@@ -367,6 +369,7 @@ fun PasswordItemContent(
                     .padding(bottom = 2.dp)
                     .weight(1f)
             )
+            FieldHistoryButton(password, historyFolders, onEditPassword != null, updatePassword)
             if (password.editable) {
                 if (password.trashed) {
                     onRestorePassword?.let {
