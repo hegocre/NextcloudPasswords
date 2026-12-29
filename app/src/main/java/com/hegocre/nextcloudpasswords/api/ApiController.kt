@@ -377,10 +377,22 @@ class ApiController private constructor(context: Context) {
         foldersApi.list(code)
     }
 
+    /**
+     * Gets a list of the user shares via the [ShareApi] class. This can only be
+     * called when a session is open, otherwise an error is thrown.
+     *
+     * @return A result with the list of shares if success, or an error code otherwise.
+     */
     suspend fun listShares(): Result<List<Share>> = executeWithSessionRetry { code ->
         shareApi.list(code)
     }
 
+    /**
+     * Gets a list of possible share recipients via the [ShareApi] class. This can only be
+     * called when a session is open, otherwise an error is thrown.
+     *
+     * @return A result with the list of candidates if success, or an error code otherwise.
+     */
     suspend fun shareRecipientsList(query: String): List<RecipientsQueryMatch>? {
         val result = executeWithSessionRetry { code ->
             shareApi.recipients(query, code)
@@ -504,6 +516,13 @@ class ApiController private constructor(context: Context) {
         return result is Result.Success
     }
 
+    /**
+     * Creates a new share via the [ShareApi] class. This can only be called when a
+     * session is open, otherwise an error is thrown.
+     *
+     * @param newShare [NewShare] object to be created.
+     * @return A boolean stating whether the share was successfully created.
+     */
     suspend fun createShare(newShare: NewShare): Boolean {
         val result = executeWithSessionRetry { code ->
             shareApi.create(newShare, code)
@@ -511,6 +530,13 @@ class ApiController private constructor(context: Context) {
         return result is Result.Success
     }
 
+    /**
+     * Updates an existing share via the [ShareApi] class. This can only be called when a
+     * session is open, otherwise an error is thrown.
+     *
+     * @param updatedShare [UpdatedShare] object to be updated.
+     * @return A boolean stating whether the share was successfully updated.
+     */
     suspend fun updateShare(updatedShare: UpdatedShare): Boolean {
         val result = executeWithSessionRetry { code ->
             shareApi.update(updatedShare, code)
@@ -518,6 +544,13 @@ class ApiController private constructor(context: Context) {
         return result is Result.Success
     }
 
+    /**
+     * Deletes an existing share via the [ShareApi] class. This can only be called when a
+     * session is open, otherwise an error is thrown.
+     *
+     * @param deletedShare [DeletedShare] object to be deleted.
+     * @return A boolean stating whether the share was successfully deleted.
+     */
     suspend fun deleteShare(deletedShare: DeletedShare): Boolean {
         val result = executeWithSessionRetry { code ->
             shareApi.delete(deletedShare, code)

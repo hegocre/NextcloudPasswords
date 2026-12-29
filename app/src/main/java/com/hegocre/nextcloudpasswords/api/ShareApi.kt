@@ -18,6 +18,13 @@ import javax.net.ssl.SSLHandshakeException
 
 class ShareApi private constructor(private var server: Server) {
 
+    /**
+     * Sends a request to the api to list all the user shares. If the user uses CSE, a
+     * session code needs to be provided in order for the request to succeed.
+     *
+     * @param sessionCode Code of the current session, only needed if CSE enabled.
+     * @return A result with a list of shares if success, or with an error code otherwise
+     */
     suspend fun list(
         sessionCode: String? = null,
     ): Result<List<Share>> {
@@ -63,6 +70,14 @@ class ShareApi private constructor(private var server: Server) {
         }
     }
 
+    /**
+     * Sends a request to the api to list all the possible recipients. If the user uses CSE, a
+     * session code needs to be provided in order for the request to succeed.
+     *
+     * @param sessionCode Code of the current session, only needed if CSE enabled.
+     * @param query Search string to send to the API.
+     * @return A result with a list of candidates if success, or with an error code otherwise
+     */
     suspend fun recipients(
         query: String,
         sessionCode: String? = null
@@ -116,6 +131,14 @@ class ShareApi private constructor(private var server: Server) {
         }
     }
 
+    /**
+     * Sends a request to the api to create a share. If the user uses CSE, a
+     * session code needs to be provided in order for the request to succeed.
+     *
+     * @param newShare The [NewShare] object of the created share.
+     * @param sessionCode Code of the current session, only needed if CSE enabled.
+     * @return A result if success, or an error code otherwise
+     */
     suspend fun create(
         newShare: NewShare,
         sessionCode: String? = null
@@ -161,6 +184,14 @@ class ShareApi private constructor(private var server: Server) {
         }
     }
 
+    /**
+     * Sends a request to the api to update a share. If the user uses CSE, a
+     * session code needs to be provided in order for the request to succeed.
+     *
+     * @param updatedShare The [UpdatedShare] object of the edited share.
+     * @param sessionCode Code of the current session, only needed if CSE enabled.
+     * @return A result if success, or an error code otherwise
+     */
     suspend fun update(
         updatedShare: UpdatedShare,
         sessionCode: String? = null
@@ -206,6 +237,14 @@ class ShareApi private constructor(private var server: Server) {
         }
     }
 
+    /**
+     * Sends a request to the api to delete a share. If the user uses CSE, a
+     * session code needs to be provided in order for the request to succeed.
+     *
+     * @param deletedShare The [DeletedShare] object of the deleted share.
+     * @param sessionCode Code of the current session, only needed if CSE enabled.
+     * @return A result if success, or an error code otherwise
+     */
     suspend fun delete(
         deletedShare: DeletedShare,
         sessionCode: String? = null
@@ -260,6 +299,12 @@ class ShareApi private constructor(private var server: Server) {
 
         private var instance: ShareApi? = null
 
+        /**
+         * Get the instance of the [ShareApi], and create it if null.
+         *
+         * @param server The [Server] where the requests will be made.
+         * @return The instance of the api.
+         */
         fun getInstance(server: Server): ShareApi {
             synchronized(this) {
                 var tempInstance = instance
