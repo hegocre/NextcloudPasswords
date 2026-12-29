@@ -15,8 +15,7 @@ import kotlinx.coroutines.withContext
  */
 class UserController private constructor(context: Context) {
     private val _preferencesManager = PreferencesManager.getInstance(context)
-    private val passwordDatabase = AppDatabase.getInstance(context)
-    private val folderDatabase = AppDatabase.getInstance(context)
+    private val appDatabase = AppDatabase.getInstance(context)
 
     val isLoggedIn: Boolean
         get() = with(_preferencesManager) {
@@ -47,8 +46,9 @@ class UserController private constructor(context: Context) {
      */
     suspend fun logOut() {
         withContext(Dispatchers.IO) {
-            passwordDatabase.passwordDao.deleteDatabase()
-            folderDatabase.folderDao.deleteDatabase()
+            appDatabase.passwordDao.deleteDatabase()
+            appDatabase.folderDao.deleteDatabase()
+            appDatabase.shareDao.deleteDatabase()
         }
         _preferencesManager.clear()
     }

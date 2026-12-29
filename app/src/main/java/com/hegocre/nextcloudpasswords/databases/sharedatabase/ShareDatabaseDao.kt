@@ -27,4 +27,7 @@ interface ShareDatabaseDao {
 
     @Query("DELETE FROM shares WHERE id = :id")
     suspend fun deleteShare(id: String)
+
+    @Query("DELETE FROM shares")
+    suspend fun deleteDatabase()
 }

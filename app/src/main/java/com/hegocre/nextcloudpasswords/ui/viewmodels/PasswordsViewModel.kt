@@ -573,7 +573,6 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
             try {
                 if (!apiController.deleteShare(deletedShare)) {
                     _isUpdating.value = false
-                    _isRefreshing.emit(false)
                     return@async false
                 }
             } catch (e: CancellationException) {

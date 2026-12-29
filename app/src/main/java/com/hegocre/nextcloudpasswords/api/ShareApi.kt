@@ -38,6 +38,7 @@ class ShareApi private constructor(private var server: Server) {
             }
 
             if (code != 200) {
+                if (code == 412) return Result.Error(Error.API_NO_SESSION)
                 return Result.Error(Error.API_BAD_RESPONSE)
             }
 
