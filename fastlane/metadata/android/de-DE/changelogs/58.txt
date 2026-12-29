@@ -1,0 +1,1 @@
+- Verhalten von AppLock verbessern (@MiMoHo)
