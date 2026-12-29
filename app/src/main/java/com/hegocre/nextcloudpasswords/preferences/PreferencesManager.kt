@@ -3,6 +3,7 @@ package com.hegocre.nextcloudpasswords.preferences
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
+import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -19,47 +20,25 @@ import dev.spght.encryptedprefs.MasterKey
 import dev.spght.encryptedprefs.MasterKeys
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.serialization.json.Json
 import java.io.IOException
 
-class PreferencesManager private constructor(context: Context) {
-    private val Context._sharedPreferences by preferencesDataStore(name = "preferences")
-    private val sharedPreferences = context._sharedPreferences
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "preferences")
 
-    private var makingSharedPrefsAttempts = 0
-
-    private fun makeEncryptedSharedPrefs(context: Context): SharedPreferences {
-        val masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
-        return EncryptedSharedPreferences.create(
-            context,
-            "${context.packageName}_encrypted_preferences",
-            MasterKey(context, masterKeyAlias),
-            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-        )
-    }
-
-    private val _encryptedSharedPrefs = context.let {
-        try {
-            makingSharedPrefsAttempts += 1
-            makeEncryptedSharedPrefs(it)
-        } catch (e: Exception) {
-            if (makingSharedPrefsAttempts > 1) throw e
-
-            it.getSharedPreferences(
-                "${context.packageName}_encrypted_preferences",
-                Context.MODE_PRIVATE
-            ).edit().clear().apply()
-
-            makeEncryptedSharedPrefs(it)
-        }
-    }
+class PreferencesManager internal constructor(
+    private val sharedPreferences: DataStore<Preferences>,
+    private val _encryptedSharedPrefs: SharedPreferences,
+    private val isDynamicColorSupported: Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+) {
 
     suspend fun clear(): Boolean {
         sharedPreferences.edit {
             it.clear()
         }
+        cachedThemePreferences = null
         return _encryptedSharedPrefs.edit().clear().commit()
     }
 
@@ -160,10 +139,20 @@ class PreferencesManager private constructor(context: Context) {
     fun getShowOTPTab(): Flow<Boolean> = getPreference(PreferenceKeys.SHOW_OTP_TAB, false)
     suspend fun setShowOTPTab(value: Boolean) = setPreference(PreferenceKeys.SHOW_OTP_TAB, value)
 
+    @Volatile
+    var cachedThemePreferences: ThemePreferences? = null
+        private set
+
+    fun getThemePreferences(): Flow<ThemePreferences> =
+        themePreferencesFlow(
+            preferencesData = preferencesData,
+            isDynamicColorSupported = isDynamicColorSupported,
+            onUpdate = { cachedThemePreferences = it }
+        )
+
     fun getAppTheme(): Flow<String> = getPreference(PreferenceKeys.APP_THEME, NCPTheme.SYSTEM)
     suspend fun setAppTheme(value: String) = setPreference(PreferenceKeys.APP_THEME, value)
 
-    fun getInstanceColor(): Flow<String> = getPreference(PreferenceKeys.INSTANCE_COLOR, "#745bca")
     suspend fun setInstanceColor(value: String) =
         setPreference(PreferenceKeys.INSTANCE_COLOR, value)
 
@@ -178,7 +167,7 @@ class PreferencesManager private constructor(context: Context) {
             resolveUseSystemDynamicColor(
                 storedValue = preferences[PreferenceKeys.USE_SYSTEM_DYNAMIC_COLOR],
                 useInstanceColor = preferences[PreferenceKeys.USE_NEXTCLOUD_INSTANCE_COLOR] ?: false,
-                isDynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                isDynamicColorSupported = isDynamicColorSupported
             )
         }
 
@@ -227,9 +216,37 @@ class PreferencesManager private constructor(context: Context) {
     companion object {
         private var instance: PreferencesManager? = null
 
+        private fun makeEncryptedSharedPrefs(context: Context): SharedPreferences {
+            val masterKeyAlias = MasterKeys.getOrCreate(MasterKeys.AES256_GCM_SPEC)
+            return EncryptedSharedPreferences.create(
+                context,
+                "${context.packageName}_encrypted_preferences",
+                MasterKey(context, masterKeyAlias),
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        }
+
+        private fun createEncryptedSharedPrefs(context: Context): SharedPreferences =
+            try {
+                makeEncryptedSharedPrefs(context)
+            } catch (_: Exception) {
+                context.getSharedPreferences(
+                    "${context.packageName}_encrypted_preferences",
+                    Context.MODE_PRIVATE
+                ).edit().clear().apply()
+
+                makeEncryptedSharedPrefs(context)
+            }
+
         fun getInstance(context: Context): PreferencesManager {
             synchronized(this) {
-                if (instance == null) instance = PreferencesManager(context)
+                if (instance == null) {
+                    instance = PreferencesManager(
+                        sharedPreferences = context.dataStore,
+                        _encryptedSharedPrefs = createEncryptedSharedPrefs(context)
+                    )
+                }
                 return instance as PreferencesManager
             }
         }
@@ -239,7 +256,7 @@ class PreferencesManager private constructor(context: Context) {
         const val ORDER_BY_DATE_ASCENDING = "ORDER_BY_DATE_ASCENDING"
         const val ORDER_BY_DATE_DESCENDING = "ORDER_BY_DATE_DESCENDING"
 
-        private object PreferenceKeys {
+        internal object PreferenceKeys {
             val SHOW_ICONS = booleanPreferencesKey("SHOW_ICONS")
             val START_SCREEN = stringPreferencesKey("START_SCREEN")
             val HAS_APP_LOCK = booleanPreferencesKey("HAS_APP_LOCK")
@@ -263,3 +280,35 @@ fun resolveUseSystemDynamicColor(
     useInstanceColor: Boolean,
     isDynamicColorSupported: Boolean
 ): Boolean = storedValue ?: (isDynamicColorSupported && !useInstanceColor)
+
+data class ThemePreferences(
+    val appTheme: String,
+    val useInstanceColor: Boolean,
+    val instanceColor: String,
+    val useSystemDynamicColor: Boolean,
+)
+
+internal fun themePreferencesFlow(
+    preferencesData: Flow<Preferences>,
+    isDynamicColorSupported: Boolean,
+    onUpdate: (ThemePreferences) -> Unit = {}
+): Flow<ThemePreferences> =
+    preferencesData.map { preferences ->
+        val useInstanceColor =
+            preferences[PreferencesManager.Companion.PreferenceKeys.USE_NEXTCLOUD_INSTANCE_COLOR]
+                ?: false
+        ThemePreferences(
+            appTheme = preferences[PreferencesManager.Companion.PreferenceKeys.APP_THEME]
+                ?: NCPTheme.SYSTEM,
+            useInstanceColor = useInstanceColor,
+            instanceColor = preferences[PreferencesManager.Companion.PreferenceKeys.INSTANCE_COLOR]
+                ?: "#745bca",
+            useSystemDynamicColor = resolveUseSystemDynamicColor(
+                storedValue = preferences[PreferencesManager.Companion.PreferenceKeys.USE_SYSTEM_DYNAMIC_COLOR],
+                useInstanceColor = useInstanceColor,
+                isDynamicColorSupported = isDynamicColorSupported
+            )
+        )
+    }
+        .distinctUntilChanged()
+        .onEach { onUpdate(it) }

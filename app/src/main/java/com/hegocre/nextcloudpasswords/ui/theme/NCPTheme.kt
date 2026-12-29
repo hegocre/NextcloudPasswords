@@ -49,30 +49,29 @@ fun NextcloudPasswordsTheme(
         )
     } else {
         val context = LocalContext.current
-        val preferencesManager = PreferencesManager.getInstance(context)
-        val appTheme by preferencesManager.getAppTheme().collectAsState(initial = NCPTheme.SYSTEM)
-        val useNextcloudInstanceColor by preferencesManager.getUseInstanceColor()
-            .collectAsState(initial = false)
-        val instanceColorString by preferencesManager.getInstanceColor()
-            .collectAsState(initial = "#745bca")
-        val instanceColor = remember(instanceColorString) {
+        val preferencesManager = remember(context) { PreferencesManager.getInstance(context) }
+        val themePrefs by remember(preferencesManager) {
+            preferencesManager.getThemePreferences()
+        }.collectAsState(initial = preferencesManager.cachedThemePreferences)
+
+        val loadedPrefs = themePrefs ?: return
+
+        val instanceColor = remember(loadedPrefs.instanceColor) {
             try {
-                Color(instanceColorString.toColorInt())
+                Color(loadedPrefs.instanceColor.toColorInt())
             } catch (_: IllegalArgumentException) {
                 Color(0xFF745BCA)
             }
         }
-        val useSystemDynamicColor by preferencesManager.getUseSystemDynamicColor()
-            .collectAsState(initial = false)
 
-        val isAmoled = appTheme == NCPTheme.AMOLED
-        val isDark = when (appTheme) {
+        val isAmoled = loadedPrefs.appTheme == NCPTheme.AMOLED
+        val isDark = when (loadedPrefs.appTheme) {
             NCPTheme.LIGHT -> false
             NCPTheme.DARK, NCPTheme.AMOLED -> true
             else -> isSystemInDarkTheme()
         }
 
-        val colorScheme = if (useSystemDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val colorScheme = if (loadedPrefs.useSystemDynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             when {
                 isAmoled -> dynamicDarkColorScheme(context).copy(
                     background = Color.Black,
@@ -84,7 +83,7 @@ fun NextcloudPasswordsTheme(
             }
         } else {
             seedColorScheme(
-                seedColor = if (useNextcloudInstanceColor) instanceColor else NextcloudBlue,
+                seedColor = if (loadedPrefs.useInstanceColor) instanceColor else NextcloudBlue,
                 isDark = isDark,
                 isAmoled = isAmoled
             )
