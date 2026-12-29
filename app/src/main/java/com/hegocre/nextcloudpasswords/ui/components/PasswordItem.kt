@@ -313,6 +313,7 @@ fun PasswordDetailsHost(
                     passwordSharesList = passwordSharesList,
                     editableByDefault = serverSettings.sharingEditableDefault,
                     shareableByDefault = serverSettings.sharingResharingDefault,
+                    serverResharingEnabled = serverSettings.serverResharingEnabled,
                     onCreateShare = { newShare ->
                         coroutineScope.async {
                             if (foundPassword.cseType == "CSEv1r1") {

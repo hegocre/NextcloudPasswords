@@ -1397,6 +1397,7 @@ fun SharePasswordDialog(
     passwordSharesList: List<Share>,
     editableByDefault: Boolean,
     shareableByDefault: Boolean,
+    serverResharingEnabled: Boolean,
     onCreateShare: (NewShare) -> Deferred<Boolean>,
     onUpdateShare: (UpdatedShare) -> Deferred<Boolean>,
     onDeleteShare: (DeletedShare) -> Deferred<Boolean>,
@@ -1672,7 +1673,7 @@ fun SharePasswordDialog(
                             }
 
                             val (editable, setEditable) = rememberSaveable { mutableStateOf(share.editable) }
-                            val (shareable, setShareable) = rememberSaveable { mutableStateOf(share.shareable) }
+                            val (shareable, setShareable) = rememberSaveable { mutableStateOf(share.shareable && serverResharingEnabled) }
                             val expiryDateState = rememberDateTextFieldState(
                                 initialDateMillis = share.expires?.let { it * 1000L },
                                 minDateMillis = remember { System.currentTimeMillis() }
@@ -1696,12 +1697,14 @@ fun SharePasswordDialog(
                                     Text(stringResource(R.string.share_option_can_edit))
                                 }
 
-                                Row(verticalAlignment = CenterVertically) {
-                                    Checkbox(
-                                        checked = shareable,
-                                        onCheckedChange = setShareable
-                                    )
-                                    Text(stringResource(R.string.share_option_can_reshare))
+                                if (serverResharingEnabled) {
+                                    Row(verticalAlignment = CenterVertically) {
+                                        Checkbox(
+                                            checked = shareable,
+                                            onCheckedChange = setShareable
+                                        )
+                                        Text(stringResource(R.string.share_option_can_reshare))
+                                    }
                                 }
                             }
 
@@ -1751,7 +1754,7 @@ fun SharePasswordDialog(
                             }
 
                             val (editable, setEditable) = rememberSaveable { mutableStateOf(editableByDefault) }
-                            val (shareable, setShareable) = rememberSaveable { mutableStateOf(shareableByDefault) }
+                            val (shareable, setShareable) = rememberSaveable { mutableStateOf(shareableByDefault && serverResharingEnabled) }
                             val expiryDateState = rememberDateTextFieldState(
                                 minDateMillis = remember { System.currentTimeMillis() }
                             )
@@ -1790,12 +1793,14 @@ fun SharePasswordDialog(
                                     Text(stringResource(R.string.share_option_can_edit))
                                 }
 
-                                Row(verticalAlignment = CenterVertically) {
-                                    Checkbox(
-                                        checked = shareable,
-                                        onCheckedChange = setShareable
-                                    )
-                                    Text(stringResource(R.string.share_option_can_reshare))
+                                if (serverResharingEnabled) {
+                                    Row(verticalAlignment = CenterVertically) {
+                                        Checkbox(
+                                            checked = shareable,
+                                            onCheckedChange = setShareable
+                                        )
+                                        Text(stringResource(R.string.share_option_can_reshare))
+                                    }
                                 }
                             }
 
@@ -2010,6 +2015,7 @@ private fun SharePasswordDialogPreview() {
             getRecipients = { _ -> coroutineScope.async { return@async listOf() } },
             editableByDefault = false,
             shareableByDefault = false,
+            serverResharingEnabled = true,
             getAvatarServiceRequest = { _ ->
                 return@SharePasswordDialog Pair(
                     "",
