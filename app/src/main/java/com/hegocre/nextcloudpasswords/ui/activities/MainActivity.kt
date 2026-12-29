@@ -96,7 +96,8 @@ class MainActivity : FragmentActivity() {
                 passwordsViewModel.clientDeauthorized.collect { deauthorized ->
                     if (deauthorized) {
                         Toast.makeText(this@MainActivity, R.string.client_deauthorized_toast, Toast.LENGTH_LONG).show()
-                        logOut()
+                        if (passwordsViewModel.vault.changes.value.isEmpty()) logOut()
+                        else passwordsViewModel.vault.unreachable.value = true
                     }
                 }
             }

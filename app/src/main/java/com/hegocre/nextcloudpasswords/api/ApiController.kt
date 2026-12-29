@@ -22,6 +22,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -121,8 +122,17 @@ class ApiController private constructor(context: Context) {
         PWDv1ChallengeMasterKeyInvalidException::class,
         OkHttpRequest.Companion.LocalNetworkAccessPermissionRequiredException::class
     )
+    suspend fun unlockLocal(masterPassword: String?): Boolean = withContext(Dispatchers.Default) {
+        val encrypted = preferencesManager.getCSEv1Keychain() ?: return@withContext false
+        val password = masterPassword ?: lastSuccessfulMasterPassword ?: throw PWDv1ChallengeMasterKeyNeededException()
+        val keys = decryptCSEv1Keychain(encrypted, password) ?: throw PWDv1ChallengeMasterKeyInvalidException()
+        _csEv1Keychain.value = keys
+        lastSuccessfulMasterPassword = password
+        true
+    }
+
     suspend fun openSession(masterPassword: String?): Boolean = withContext(Dispatchers.Default) {
-        val effectiveMasterPassword = masterPassword ?: lastSuccessfulMasterPassword
+        val effectiveMasterPassword = masterPassword ?: lastSuccessfulMasterPassword ?: preferencesManager.getMasterPassword()
 
         decryptCSEv1Keychain(
             preferencesManager.getCSEv1Keychain(),
@@ -171,6 +181,7 @@ class ApiController private constructor(context: Context) {
                 // No encryption, we need no session
                 // Clear old keychain, if CSE was disabled
                 preferencesManager.setCSEv1Keychain(null)
+                _csEv1Keychain.value = null
                 _sessionOpen.emit(true)
                 true
             } else {
@@ -333,7 +344,7 @@ class ApiController private constructor(context: Context) {
         lastSuccessfulMasterPassword = null
         return if (sessionCode == null || sessionCode?.let { code -> sessionApi.closeSession(code) } == true) {
             _sessionOpen.emit(false)
-            preferencesManager.setCSEv1Keychain(null)
+            if (!preferencesManager.offlineEnabled().first()) preferencesManager.setCSEv1Keychain(null)
             true
         } else {
             // Session was not closed, some error happened
@@ -428,22 +439,12 @@ class ApiController private constructor(context: Context) {
         return result is Result.Success
     }
 
-    /**
-     * Generates a random password using user's settings. This can only be called when a
-     * session is open, otherwise an error is thrown.
-     *
-     * @return A string with the generated password, or null if there was an error.
-     */
-    suspend fun generatePassword(
-        strength: Int,
-        includeDigits: Boolean,
-        includeSymbols: Boolean
-    ): String? {
-        val result = executeWithSessionRetry { code ->
-            serviceApi.password(strength, includeDigits, includeSymbols, code)
+    suspend fun generatePassword(strength: Int, includeDigits: Boolean, includeSymbols: Boolean): String =
+        withContext(Dispatchers.Default) {
+            com.hegocre.nextcloudpasswords.data.password.LocalPasswordGenerator.generate(
+                strength, includeDigits, includeSymbols
+            )
         }
-        return if (result is Result.Success) result.data else null
-    }
 
     /**
      * Creates a new folder via the [FoldersApi] class. This can only be called when a

@@ -1,5 +1,10 @@
 package com.hegocre.nextcloudpasswords.ui.viewmodels
 
+import com.hegocre.nextcloudpasswords.data.password.UrlPolicy
+import com.hegocre.nextcloudpasswords.data.password.UrlMode
+import com.hegocre.nextcloudpasswords.data.password.*
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.drop
 import android.app.Application
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -98,12 +103,26 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     val server
         get() = UserController.getInstance(getApplication()).getServer()
 
+    internal val vault = OfflineVault.get(application)
+    private val controller = PasswordController.getInstance(application)
+    internal val offlineEnabled = preferencesManager.offlineEnabled()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    internal val connected = application.connectionEvents()
+        .stateIn(viewModelScope, SharingStarted.Eagerly, application.hasConnection())
+
+    internal fun resolve(item: OfflineChange, keep: Boolean) {
+        viewModelScope.launch(Dispatchers.IO) {
+            controller.resolve(item, keep)
+            sync()
+        }
+    }
+
     private val searchQuery = MutableStateFlow("")
 
     private data class ListOptions(
         val orderBy: String = PreferencesManager.ORDER_BY_TITLE_ASCENDING,
         val searchByUsername: Boolean = true,
-        val strictUrlMatching: Boolean = true,
+        val policy: UrlPolicy,
     )
 
     private fun ListOptions.passwordComparator(): Comparator<Password> = when (orderBy) {
@@ -123,9 +142,9 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     private val listOptions: Flow<ListOptions> = combine(
         preferencesManager.getOrderBy(),
         preferencesManager.getSearchByUsername(),
-        preferencesManager.getUseStrictUrlMatching(),
-    ) { orderBy, searchByUsername, strictUrlMatching ->
-        ListOptions(orderBy, searchByUsername, strictUrlMatching)
+        preferencesManager.urlPolicy(),
+    ) { orderBy, searchByUsername, policy ->
+        ListOptions(orderBy, searchByUsername, policy)
     }
 
     val passwords: StateFlow<ListDecryptionState<Password>> = combine(
@@ -182,8 +201,8 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     ) { passwords, folders, query, options ->
         val visiblePasswords = passwords.decryptedList.filter { !it.trashed && !it.hidden }
         val matchedPasswords = visiblePasswords.filter {
-            it.matches(query, options.strictUrlMatching)
-                    || (options.searchByUsername && it.username.contains(query, ignoreCase = true))
+            it.matches(query, options.policy.mode(it.id))
+                    || (options.searchByUsername && !UrlMode.isUrl(query) && it.username.contains(query, ignoreCase = true))
         }
         val sortedPasswords = matchedPasswords.sortedWith(options.passwordComparator())
         val visibleFolders = folders.decryptedList.filter {
@@ -255,18 +274,29 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         }
 
         openSession(masterPassword.value)
+        vault.schedule()
+        viewModelScope.launch {
+            connected.drop(1).collect { online ->
+                if (online && offlineEnabled.value) sync()
+            }
+        }
     }
 
     private fun openSession(password: String?) {
         viewModelScope.launch {
             _isRefreshing.emit(true)
             try {
-                apiController.closeSession()
-                if (apiController.openSession(password)) {
-                    sync()
-                    _showSessionOpenError.emit(true)
+                if (preferencesManager.offlineEnabled().first() && !getApplication<Application>().hasConnection()) {
+                    apiController.unlockLocal(password)
+                    _isRefreshing.value = false
                     return@launch
                 }
+                if (apiController.sessionOpen.value || apiController.openSession(password)) {
+                    _showSessionOpenError.value = false
+                    sync()
+                    return@launch
+                }
+                vault.unreachable.value = true
                 _showSessionOpenError.emit(true)
             } catch (_: PWDv1ChallengeMasterKeyNeededException) {
                 _needsMasterPassword.emit(true)
@@ -316,6 +346,14 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
                         launch { PasswordController.getInstance(getApplication()).syncPasswords() }
                         launch { FolderController.getInstance(getApplication()).syncFolders() }
                     }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: PWDv1ChallengeMasterKeyNeededException) {
+                    _needsMasterPassword.value = true
+                } catch (_: ClientDeauthorizedException) {
+                    _clientDeauthorized.value = true
+                } catch (_: Exception) {
+                    vault.unreachable.value = true
                 } finally {
                     _isRefreshing.emit(false)
                 }
@@ -345,7 +383,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         return viewModelScope.async {
             _isUpdating.value = true
             try {
-                if (!apiController.createPassword(newPassword)) {
+                if (!withContext(Dispatchers.IO) { controller.save(newPassword) }) {
                     _isUpdating.value = false
                     return@async false
                 }
@@ -356,7 +394,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
             } finally {
                 _isUpdating.value = false
             }
-            sync()
+            if (connected.value) sync() else _isRefreshing.value = false
             true
         }
     }
@@ -365,7 +403,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         return viewModelScope.async {
             _isUpdating.value = true
             try {
-                if (!apiController.updatePassword(updatedPassword)) {
+                if (!withContext(Dispatchers.IO) { controller.save(updatedPassword) }) {
                     _isUpdating.value = false
                     return@async false
                 }
@@ -376,7 +414,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
             } finally {
                 _isUpdating.value = false
             }
-            sync()
+            if (connected.value) sync() else _isRefreshing.value = false
             true
         }
     }
@@ -386,7 +424,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
             _isRefreshing.emit(true)
             _isUpdating.value = true
             try {
-                if (!apiController.deletePassword(deletedPassword)) {
+                if (!withContext(Dispatchers.IO) { controller.trash(deletedPassword, false) }) {
                     _isUpdating.value = false
                     _isRefreshing.emit(false)
                     return@async false
@@ -399,7 +437,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
             } finally {
                 _isUpdating.value = false
             }
-            sync()
+            if (connected.value) sync() else _isRefreshing.value = false
             true
         }
     }
@@ -409,7 +447,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
             _isRefreshing.emit(true)
             _isUpdating.value = true
             try {
-                if (!apiController.restorePassword(deletedPassword)) {
+                if (!withContext(Dispatchers.IO) { controller.trash(deletedPassword, true) }) {
                     _isUpdating.value = false
                     _isRefreshing.emit(false)
                     return@async false
@@ -422,7 +460,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
             } finally {
                 _isUpdating.value = false
             }
-            sync()
+            if (connected.value) sync() else _isRefreshing.value = false
             true
         }
     }
@@ -517,6 +555,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun onResume() {
+        if (!connected.value && offlineEnabled.value) return
         viewModelScope.launch {
             try {
                 if (!apiController.keepAlive()) {

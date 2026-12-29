@@ -46,7 +46,7 @@ class NCPAutofillService : AutofillService() {
     private val isLocked by lazy { appLockHelper.isLocked }
     
     val orderBy by lazy { preferencesManager.getOrderBy() }
-    val strictUrlMatching by lazy { preferencesManager.getUseStrictUrlMatching() }
+
 
     private lateinit var decryptedPasswordsState: StateFlow<ListDecryptionStateNonNullable<Password>>
 
@@ -171,8 +171,12 @@ class NCPAutofillService : AutofillService() {
         // wait for passwords to be decrypted, then filter by search hint and sort them
         val currentState = decryptedPasswordsState.first { !it.isLoading }
 
+        val policy = preferencesManager.urlPolicy().first()
         val filteredList = currentState.decryptedList.filter {
-            !it.hidden && !it.trashed && it.matches(searchHint, strictUrlMatching.first())
+            val mode = policy.mode(it.id)
+            !it.hidden && !it.trashed && mode != com.hegocre.nextcloudpasswords.data.password.UrlMode.NEVER &&
+                if (helper.webDomain != null) mode.matches(it.url, searchHint, originOnly = true)
+                else it.label.contains(searchHint, ignoreCase = true)
         }.let { list ->
             when (orderBy.first()) {
                 PreferencesManager.ORDER_BY_TITLE_DESCENDING -> list.sortedByDescending { it.label.lowercase() }
@@ -349,7 +353,7 @@ class NCPAutofillService : AutofillService() {
         }
 
         // Ensure Session is open
-        if (!apiController.sessionOpen.value && !apiController.openSession(preferencesManager.getMasterPassword())) {
+        if (!preferencesManager.offlineEnabled().first() && !apiController.sessionOpen.value && !apiController.openSession(preferencesManager.getMasterPassword())) {
             throw IllegalStateException("Session is not open and cannot be opened, cannot save")
         }
 

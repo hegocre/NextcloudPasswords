@@ -626,6 +626,7 @@ fun PasswordItemContent(
             }
 
             if (password.url.isNotBlank()) {
+                item(key = "${password.id}_match") { UrlPreferences(password.id) }
                 item(key = "${password.id}_url") {
                     val urlLabel = stringResource(id = R.string.password_attr_url)
 

@@ -90,7 +90,13 @@ fun NCPNavHost(
     val isRefreshing by passwordsViewModel.isRefreshing.collectAsState()
     val isUpdating by passwordsViewModel.isUpdating.collectAsState()
     val serverSettings by passwordsViewModel.serverSettings.collectAsState()
-    val sessionOpen by passwordsViewModel.sessionOpen.collectAsState()
+    val activeSession by passwordsViewModel.sessionOpen.collectAsState()
+    val connected by passwordsViewModel.connected.collectAsState()
+    val unavailable by passwordsViewModel.vault.unreachable.collectAsState()
+    val offlineEnabled by passwordsViewModel.offlineEnabled.collectAsState()
+    val online = activeSession && connected && !unavailable
+    val sessionOpen = online || (offlineEnabled && (keychain != null ||
+        (serverSettings.encryptionCse == 0 && PreferencesManager.getInstance(context).getCSEv1Keychain() == null)))
 
     val filteredPasswordList = vaultLists.passwords
     val filteredFavoritePasswords = vaultLists.favorites
@@ -358,7 +364,7 @@ fun NCPNavHost(
                                             },
                                             onFolderClick = onFolderClick,
                                             onFolderLongClick = {
-                                                if (sessionOpen && (autofillData == null || autofillData.isSave()))
+                                                if (online && (autofillData == null || autofillData.isSave()))
                                                     navController.navigate("${NCPScreen.FolderEdit.name}/${it.id}")
                                             },
                                             shouldShowIcon = shouldShowIcon,
@@ -460,7 +466,7 @@ fun NCPNavHost(
                                             },
                                             onFolderClick = onFolderClick,
                                             onFolderLongClick = {
-                                                if (sessionOpen && (autofillData == null || autofillData.isSave()))
+                                                if (online && (autofillData == null || autofillData.isSave()))
                                                     navController.navigate("${NCPScreen.FolderEdit.name}/${it.id}")
                                             },
                                             shouldShowIcon = shouldShowIcon,

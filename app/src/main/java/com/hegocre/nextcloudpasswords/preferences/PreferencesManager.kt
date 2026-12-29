@@ -1,5 +1,7 @@
 package com.hegocre.nextcloudpasswords.preferences
 
+import com.hegocre.nextcloudpasswords.data.password.UrlMode
+import com.hegocre.nextcloudpasswords.data.password.UrlPolicy
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
@@ -191,11 +193,34 @@ class PreferencesManager private constructor(context: Context) {
     suspend fun setSearchByUsername(value: Boolean) =
         setPreference(PreferenceKeys.SEARCH_BY_USERNAME, value)
 
-    fun getUseStrictUrlMatching(): Flow<Boolean> =
-        getPreference(PreferenceKeys.USE_STRICT_URL_MATCHING, true)
+    internal fun urlPolicy(): Flow<UrlPolicy> = preferencesData.map { settings ->
+        val legacy = if (settings[PreferenceKeys.USE_STRICT_URL_MATCHING] == false) UrlMode.DOMAIN else UrlMode.WWW
+        val default = UrlMode.entries.find { it.name == settings[stringPreferencesKey("url_mode")] } ?: legacy
+        val overrides = settings[stringSetPreferencesKey("url_rules")].orEmpty().mapNotNull { rule ->
+            UrlMode.entries.find { it.name == rule.substringAfter(':') }?.let { rule.substringBefore(':') to it }
+        }.toMap()
+        UrlPolicy(default, overrides)
+    }
 
-    suspend fun setUseStrictUrlMatching(value: Boolean) =
-        setPreference(PreferenceKeys.USE_STRICT_URL_MATCHING, value)
+    internal suspend fun setUrlMode(id: String?, mode: String) {
+        sharedPreferences.edit { settings ->
+            if (id == null) settings[stringPreferencesKey("url_mode")] = mode
+            else {
+                val key = stringSetPreferencesKey("url_rules")
+                val rules = settings[key].orEmpty().filterNot { it.startsWith("$id:") }.toMutableSet()
+                if (mode.isNotBlank()) rules.add("$id:$mode")
+                settings[key] = rules
+            }
+        }
+    }
+
+    internal fun offlineEnabled() = getPreference(booleanPreferencesKey("offline_changes"), false)
+    internal suspend fun setOfflineEnabled(value: Boolean) =
+        setPreference(booleanPreferencesKey("offline_changes"), value)
+
+    internal fun offlineJournal() = _encryptedSharedPrefs.getString("offline_journal", null) ?: "[]"
+    internal fun writeOfflineJournal(value: String) =
+        _encryptedSharedPrefs.edit().putString("offline_journal", value).commit()
 
     fun getAutofillIgnoredPackages(): Flow<Set<String>> =
         getPreference(PreferenceKeys.AUTOFILL_IGNORED_PACKAGES, emptySet())

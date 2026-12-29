@@ -104,6 +104,15 @@ fun NextcloudPasswordsApp(
     val masterPasswordInvalid by passwordsViewModel.masterPasswordInvalid.collectAsState()
 
     val sessionOpen by passwordsViewModel.sessionOpen.collectAsState()
+    val offlineEnabled by passwordsViewModel.offlineEnabled.collectAsState()
+    val connected by passwordsViewModel.connected.collectAsState()
+    val unreachable by passwordsViewModel.vault.unreachable.collectAsState()
+    val pending by passwordsViewModel.vault.changes.collectAsState()
+    val review = pending.firstOrNull { it.conflict }
+    var reviewing by remember { mutableStateOf(false) }
+    val online = connected && !unreachable && sessionOpen
+    val canWrite = online || (offlineEnabled && (keychain != null ||
+        (serverSettings.encryptionCse == 0 && PreferencesManager.getInstance(context).getCSEv1Keychain() == null)))
     val showSessionOpenError by passwordsViewModel.showSessionOpenError.collectAsState()
     val isRefreshing by passwordsViewModel.isRefreshing.collectAsState()
 
@@ -156,11 +165,11 @@ fun NextcloudPasswordsApp(
         val screenBackgroundColor = if (isListScreen) MaterialTheme.colorScheme.surfaceContainer
         else MaterialTheme.colorScheme.surface
 
-        val addElementButton: @Composable (menuBelowButton: Boolean) -> Unit = remember(currentScreen, sessionOpen, autofillData) {
+        val addElementButton: @Composable (menuBelowButton: Boolean) -> Unit = remember(currentScreen, online, canWrite, autofillData) {
             { menuBelowButton ->
                 AnimatedVisibility(
                     visible = currentScreen != NCPScreen.PasswordEdit &&
-                            currentScreen != NCPScreen.FolderEdit && sessionOpen
+                            currentScreen != NCPScreen.FolderEdit && canWrite
                             && currentScreen != NCPScreen.TrashedPasswords,
                     enter = scaleIn(),
                     exit = scaleOut(),
@@ -170,7 +179,7 @@ fun NextcloudPasswordsApp(
                             passwordsViewModel.clearVisiblePassword()
                             navController.navigate("${NCPScreen.PasswordEdit.name}/none")
                         },
-                        onFolderAdd = if (autofillData is AutofillData.IsSave) null else {
+                        onFolderAdd = if (!online || autofillData is AutofillData.IsSave) null else {
                             {
                                 passwordsViewModel.clearVisiblePassword()
                                 navController.navigate("${NCPScreen.FolderEdit.name}/none")
@@ -246,7 +255,10 @@ fun NextcloudPasswordsApp(
                                     onTrashedPasswordsClick = {
                                         navController.navigate(NCPScreen.TrashedPasswords.name)
                                     },
-                                    onLogoutClick = { showLogOutDialog = true },
+                                    onLogoutClick = {
+                                        if (pending.isEmpty()) showLogOutDialog = true
+                                        else android.widget.Toast.makeText(context, R.string.offline_wait, android.widget.Toast.LENGTH_LONG).show()
+                                    },
                                     scrollBehavior = scrollBehavior,
                                 )
                             } else {
@@ -267,13 +279,21 @@ fun NextcloudPasswordsApp(
                     },
                     bottomBar = {
                         if (autofillData == null || autofillData is AutofillData.ChoosePwd) {
-                            AnimatedVisibility(visible = !sessionOpen && showSessionOpenError && !isRefreshing) {
+                            AnimatedVisibility(visible = !connected || unreachable || pending.isNotEmpty() ||
+                                (!sessionOpen && showSessionOpenError && !isRefreshing)) {
                                 Surface(
                                     color = MaterialTheme.colorScheme.errorContainer,
-                                    modifier = Modifier.clickable { (passwordsViewModel.sync()) }
+                                    modifier = Modifier.clickable {
+                                        if (review != null) reviewing = true else passwordsViewModel.sync()
+                                    }
                                 ) {
                                     Text(
-                                        text = stringResource(id = R.string.error_cannot_connect_to_server),
+                                        text = when {
+                                            review != null -> stringResource(R.string.offline_review)
+                                            !connected || unreachable -> stringResource(R.string.offline_status, pending.size)
+                                            pending.isNotEmpty() -> stringResource(R.string.offline_pending, pending.size)
+                                            else -> stringResource(R.string.error_cannot_connect_to_server)
+                                        },
                                         style = MaterialTheme.typography.bodySmall,
                                         textAlign = TextAlign.Center,
                                         modifier = Modifier
@@ -303,7 +323,7 @@ fun NextcloudPasswordsApp(
                             coroutineScope.launch {
                                 val newPwd = newPassword.let {
                                     val currentKeychain = keychain
-                                    if (currentKeychain != null && serverSettings.encryptionCse != 0) {
+                                    if (currentKeychain != null) {
                                         it.encrypt(currentKeychain.current, currentKeychain)
                                     } else it
                                 }
@@ -349,6 +369,7 @@ fun NextcloudPasswordsApp(
                         },
                     )
 
+                    if (reviewing && review != null) ReviewChange(passwordsViewModel, review) { reviewing = false }
                     if (showLogOutDialog) {
                         LogOutDialog(
                             onDismissRequest = { showLogOutDialog = false },
@@ -409,7 +430,7 @@ fun NextcloudPasswordsApp(
                 PasswordDetailsHost(
                     passwordsViewModel = passwordsViewModel,
                     keychain = keychain,
-                    sessionOpen = sessionOpen,
+                    sessionOpen = canWrite,
                     navController = navController,
                     currentScreen = currentScreen,
                     onDismiss = { passwordsViewModel.clearVisiblePassword() },

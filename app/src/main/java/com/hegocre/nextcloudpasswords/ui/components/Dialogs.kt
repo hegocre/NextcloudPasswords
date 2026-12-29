@@ -1209,7 +1209,7 @@ fun PasswordGenerationDialog(
         RequestedPassword.STRENGTH_MEDIUM to stringResource(id = R.string.password_strength_medium),
         RequestedPassword.STRENGTH_STANDARD to stringResource(id = R.string.password_strength_standard),
         RequestedPassword.STRENGTH_LOW to stringResource(id = R.string.password_strength_low)
-    )
+    ).mapValues { (level, name) -> "$name · ${com.hegocre.nextcloudpasswords.data.password.LocalPasswordGenerator.length(level)}" }
 
     val strengthState = rememberTextFieldState(RequestedPassword.STRENGTH_STANDARD.toString())
     val (includeDigits, setIncludeDigits) = remember { mutableStateOf(true) }

@@ -8,8 +8,6 @@ import com.hegocre.nextcloudpasswords.utils.crypto.decryptValue
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
-import okhttp3.internal.publicsuffix.PublicSuffixDatabase
-import androidx.core.net.toUri
 import com.hegocre.nextcloudpasswords.data.otp.OTP
 import kotlinx.serialization.json.Json
 
@@ -115,23 +113,12 @@ data class Password(
         return decryptedPassword
     }
 
-    fun matches(query: String, strictUrlMatching: Boolean = true): Boolean {
-        if (label.contains(query, ignoreCase = true)) {
-            return true
-        }
+    fun matches(query: String, strictUrlMatching: Boolean = true): Boolean =
+        matches(query, if (strictUrlMatching) UrlMode.WWW else UrlMode.DOMAIN)
 
-        try {
-            val queryDomain = (query.toUri().host ?: "https://$query".toUri().host)?.let {
-                if (strictUrlMatching) it else PublicSuffixDatabase.get().getEffectiveTldPlusOne(it)
-            } ?: return false
-            val passwordDomain = (url.toUri().host ?: "https://$url".toUri().host)?.let {
-                if (strictUrlMatching) it else PublicSuffixDatabase.get().getEffectiveTldPlusOne(it)
-            } ?: return false
-            return (queryDomain == passwordDomain || "www.$queryDomain" == passwordDomain || "www.$passwordDomain" == queryDomain)
-        } catch (_: Exception) {
-            return false
-        }
-    }
+    internal fun matches(query: String, mode: UrlMode): Boolean =
+        if (UrlMode.isUrl(query)) mode.matches(url, query)
+        else label.contains(query, ignoreCase = true) || mode.matches(url, query)
 
     fun getOTP(): Pair<String?, Long?> {
         if (customFields.isNotBlank()) {

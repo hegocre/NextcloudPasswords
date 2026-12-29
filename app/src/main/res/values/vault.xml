@@ -1,0 +1,24 @@
+<resources>
+    <string name="offline_category">Synchronization</string>
+    <string name="url_mode">URL matching for search and Autofill</string>
+    <string name="url_entry">URL matching for this entry on this device</string>
+    <string name="url_default">Use default</string>
+    <string name="url_domain">Base domain and all subdomains</string>
+    <string name="url_host">Exact host and port</string>
+    <string name="url_children">Saved host and its subdomains</string>
+    <string name="url_www">Host with or without www</string>
+    <string name="url_exact">Exact URL (full address required)</string>
+    <string name="url_prefix">URL starts with the saved address</string>
+    <string name="url_never">Never match by URL</string>
+    <string name="offline_title">Use passwords offline</string>
+    <string name="offline_info">Keep the encrypted keychain and queue private password changes on this device. Upload automatically when connected and unlocked. Sync once online first.</string>
+    <string name="offline_wait">Sync or resolve pending changes first.</string>
+    <string name="offline_status">Offline · %1$d pending · Tap to retry</string>
+    <string name="offline_pending">%1$d pending · Tap to sync</string>
+    <string name="offline_review">Review unsynced change</string>
+    <string name="offline_conflict">The server version of “%1$s” has changed or cannot be updated. The local edit is still available on this device.</string>
+    <string name="offline_uncertain">Could not confirm creation of “%1$s”. To avoid duplicates, check the server before discarding the local copy.</string>
+    <string name="offline_discard_question">Discard the local change to “%1$s”? The server version will be kept.</string>
+    <string name="offline_copy">Save as a separate copy</string>
+    <string name="offline_discard">Discard local change</string>
+</resources>

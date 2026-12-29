@@ -1,6 +1,9 @@
 package com.hegocre.nextcloudpasswords.data.user
 
 import android.content.Context
+import com.hegocre.nextcloudpasswords.data.password.OfflineVault
+import com.hegocre.nextcloudpasswords.data.password.PasswordController
+import kotlinx.coroutines.sync.withLock
 import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.databases.AppDatabase
 import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
@@ -14,6 +17,7 @@ import kotlinx.coroutines.withContext
  * @param context Context of the application.
  */
 class UserController private constructor(context: Context) {
+    private val app = context.applicationContext
     private val _preferencesManager = PreferencesManager.getInstance(context)
     private val passwordDatabase = AppDatabase.getInstance(context)
     private val folderDatabase = AppDatabase.getInstance(context)
@@ -47,10 +51,12 @@ class UserController private constructor(context: Context) {
      */
     suspend fun logOut() {
         withContext(Dispatchers.IO) {
-            passwordDatabase.passwordDao.deleteDatabase()
-            folderDatabase.folderDao.deleteDatabase()
+            PasswordController.syncLock.withLock {
+                OfflineVault.get(app).clearForLogout()
+                passwordDatabase.passwordDao.deleteDatabase()
+                folderDatabase.folderDao.deleteDatabase()
+            }
         }
-        _preferencesManager.clear()
     }
 
     /**

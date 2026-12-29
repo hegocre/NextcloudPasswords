@@ -161,19 +161,12 @@ fun NCPSettingsScreen(
                     )
                 }
 
+                PreferencesCategory(title = { Text(stringResource(R.string.offline_category)) }) {
+                    OfflinePreference()
+                }
+
                 PreferencesCategory(title = { Text(stringResource(R.string.preferences_category_search)) }) {
-                    val useStringUrlMatching by preferencesManager.getUseStrictUrlMatching()
-                        .collectAsState(initial = true, context = Dispatchers.IO)
-                    SwitchPreference(
-                        checked = useStringUrlMatching,
-                        onCheckedChange = { useStrict ->
-                            scope.launch(Dispatchers.IO) {
-                                preferencesManager.setUseStrictUrlMatching(useStrict)
-                            }
-                        },
-                        title = { Text(stringResource(R.string.use_strict_domain_matching_preference_title)) },
-                        subtitle = { Text(stringResource(R.string.use_strict_domain_matching_preference_subtitle)) }
-                    )
+                    UrlPreferences()
 
                     val searchByUsername by preferencesManager.getSearchByUsername()
                         .collectAsState(initial = true, context = Dispatchers.IO)

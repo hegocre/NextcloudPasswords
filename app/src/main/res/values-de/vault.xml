@@ -1,0 +1,24 @@
+<resources>
+    <string name="offline_category">Synchronisierung</string>
+    <string name="url_mode">URL-Abgleich für Suche und Autofill</string>
+    <string name="url_entry">URL-Abgleich für diesen Eintrag auf diesem Gerät</string>
+    <string name="url_default">Standardeinstellung verwenden</string>
+    <string name="url_domain">Basisdomain und alle Subdomains</string>
+    <string name="url_host">Exakter Host und Port</string>
+    <string name="url_children">Gespeicherter Host und seine Subdomains</string>
+    <string name="url_www">Host mit oder ohne www</string>
+    <string name="url_exact">Exakte URL (vollständige Adresse erforderlich)</string>
+    <string name="url_prefix">URL beginnt mit der gespeicherten Adresse</string>
+    <string name="url_never">Nie über die URL zuordnen</string>
+    <string name="offline_title">Passwörter offline verwenden</string>
+    <string name="offline_info">Verschlüsselten Schlüsselbund behalten und private Passwortänderungen auf diesem Gerät vormerken. Bei Verbindung und entsperrtem Tresor automatisch hochladen. Zuerst einmal online synchronisieren.</string>
+    <string name="offline_wait">Bitte zuerst offene Änderungen synchronisieren oder prüfen.</string>
+    <string name="offline_status">Offline · %1$d ausstehend · Zum Wiederholen tippen</string>
+    <string name="offline_pending">%1$d ausstehend · Zum Synchronisieren tippen</string>
+    <string name="offline_review">Offene Änderung prüfen</string>
+    <string name="offline_conflict">Die Serverversion von „%1$s“ wurde geändert oder kann nicht aktualisiert werden. Die lokale Änderung bleibt auf diesem Gerät verfügbar.</string>
+    <string name="offline_uncertain">Erstellung von „%1$s“ nicht bestätigt. Bitte vor dem Verwerfen der lokalen Kopie auf dem Server prüfen, um Duplikate zu vermeiden.</string>
+    <string name="offline_discard_question">Lokale Änderung an „%1$s“ verwerfen? Die Serverversion bleibt erhalten.</string>
+    <string name="offline_copy">Als separate Kopie speichern</string>
+    <string name="offline_discard">Lokale Änderung verwerfen</string>
+</resources>
