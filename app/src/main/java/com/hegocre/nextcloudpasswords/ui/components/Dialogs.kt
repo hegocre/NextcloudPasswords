@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -32,14 +34,18 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.QrCode
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.ExposedDropdownMenu
@@ -66,19 +72,28 @@ import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Alignment.Companion.CenterVertically
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.autofill.contentType
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.input.pointer.pointerInput
@@ -87,26 +102,42 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.core.text.isDigitsOnly
 import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.FoldersApi
+import com.hegocre.nextcloudpasswords.api.Server
 import com.hegocre.nextcloudpasswords.data.folder.Folder
-import com.hegocre.nextcloudpasswords.data.password.CustomField
-import com.hegocre.nextcloudpasswords.data.password.RequestedPassword
-import com.hegocre.nextcloudpasswords.ui.activities.ScannerActivity
-import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
 import com.hegocre.nextcloudpasswords.data.otp.OTP
 import com.hegocre.nextcloudpasswords.data.otp.OTP.Companion.isValidSecret
 import com.hegocre.nextcloudpasswords.data.otp.OtpParseException
+import com.hegocre.nextcloudpasswords.data.password.CustomField
+import com.hegocre.nextcloudpasswords.data.password.RequestedPassword
+import com.hegocre.nextcloudpasswords.data.share.DeletedShare
+import com.hegocre.nextcloudpasswords.data.share.NewShare
+import com.hegocre.nextcloudpasswords.data.share.RecipientsQueryMatch
+import com.hegocre.nextcloudpasswords.data.share.Share
+import com.hegocre.nextcloudpasswords.data.share.ShareUser
+import com.hegocre.nextcloudpasswords.data.share.UpdatedShare
 import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
+import com.hegocre.nextcloudpasswords.ui.activities.ScannerActivity
+import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun MasterPasswordDialog(
@@ -1359,6 +1390,526 @@ fun PasswordGenerationDialog(
     }
 }
 
+@OptIn(FlowPreview::class)
+@Composable
+fun SharePasswordDialog(
+    passwordId: String,
+    cseEnabled: Boolean,
+    passwordSharesList: List<Share>,
+    editableByDefault: Boolean,
+    shareableByDefault: Boolean,
+    serverResharingEnabled: Boolean,
+    onCreateShare: (NewShare) -> Deferred<Boolean>,
+    onUpdateShare: (UpdatedShare) -> Deferred<Boolean>,
+    onDeleteShare: (DeletedShare) -> Deferred<Boolean>,
+    getRecipients: (query: String) -> Deferred<List<RecipientsQueryMatch>?>,
+    getAvatarServiceRequest: ((String) -> Pair<String, Server>)? = null,
+    onDismissRequest: (() -> Unit)? = null,
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val resources = LocalResources.current
+
+    var editingShare by rememberSaveable { mutableStateOf<Share?>(null) }
+    var creatingShare by rememberSaveable { mutableStateOf<RecipientsQueryMatch?>(null) }
+    var deletingShare by rememberSaveable { mutableStateOf<Share?>(null) }
+
+    var isUpdating by remember { mutableStateOf(false) }
+
+    Dialog(
+        onDismissRequest = { onDismissRequest?.invoke() },
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.surface,
+            contentColor = contentColorFor(backgroundColor = MaterialTheme.colorScheme.surface),
+            shape = MaterialTheme.shapes.extraLarge,
+            tonalElevation = 6.dp,
+        ) {
+            Column(modifier = Modifier.padding(vertical = 24.dp)) {
+                Box(
+                    modifier = Modifier
+                        .padding(bottom = 16.dp)
+                        .padding(horizontal = 24.dp)
+                ) {
+                    if (editingShare == null && creatingShare == null && deletingShare == null) {
+                        Text(
+                            text = stringResource(id = R.string.action_share_password),
+                            style = MaterialTheme.typography.headlineSmall
+                        )
+                    } else {
+                        editingShare?.let { share ->
+                            Text(
+                                text = stringResource(
+                                    R.string.title_edit_share_with,
+                                    share.receiver.name
+                                ),
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                        }
+                        creatingShare?.let { share ->
+                            Text(
+                                text = stringResource(
+                                    R.string.title_create_share_with,
+                                    share.name),
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                        }
+                        deletingShare?.let { share ->
+                            Text(
+                                text = stringResource(
+                                    R.string.title_delete_share_with,
+                                    share.receiver.name
+                                ),
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                        }
+                    }
+                }
+
+                Column (modifier = Modifier.fillMaxWidth()) {
+                    val candidatesList = rememberSaveable(
+                        saver = listSaver(
+                            save = { it.toList() },
+                            restore = { it.toMutableStateList() }
+                        )
+                    ) { mutableStateListOf<RecipientsQueryMatch>() }
+                    val currentShares by rememberUpdatedState(passwordSharesList)
+                    val filteredCandidatesList by remember {
+                        derivedStateOf {
+                            val existingReceiverIds = currentShares.map { it.receiver.id }.toSet()
+                            candidatesList.filter { it.id !in existingReceiverIds }
+                        }
+                    }
+                    val addRecipientTextState = rememberTextFieldState()
+
+                    var isLoadingSearchCandidates by remember { mutableStateOf(false) }
+                    val candidatesEmpty by remember { derivedStateOf { filteredCandidatesList.isEmpty() } }
+                    val isSearching by remember { derivedStateOf { addRecipientTextState.text.isNotBlank() } }
+                    var menuExpanded by remember { mutableStateOf(false) }
+
+                    if (editingShare == null && creatingShare == null && deletingShare == null) {
+                        LaunchedEffect(addRecipientTextState) {
+                            snapshotFlow { addRecipientTextState.text.toString() }.debounce(500L.milliseconds).collectLatest { username ->
+                                if (username.isNotBlank()) {
+                                    isLoadingSearchCandidates = true
+                                    val recipients = getRecipients(username).await()
+                                    candidatesList.clear()
+                                    if (recipients?.isNotEmpty() == true) {
+                                        candidatesList.addAll(recipients)
+                                    }
+                                    isLoadingSearchCandidates = false
+                                    menuExpanded = true
+                                } else {
+                                    candidatesList.clear()
+                                    isLoadingSearchCandidates = false
+                                    menuExpanded = false
+                                }
+                            }
+                        }
+
+                        val showDropdown = menuExpanded && isSearching && ((candidatesEmpty && !isLoadingSearchCandidates) || (!candidatesEmpty))
+
+                        ExposedDropdownMenuBox(
+                            expanded = showDropdown,
+                            onExpandedChange = { expanded ->
+                                if (isSearching) {
+                                    menuExpanded = expanded
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp)
+                                .padding(horizontal = 24.dp)
+                        ) {
+                            OutlinedTextField(
+                                state = addRecipientTextState,
+                                placeholder = { Text(stringResource(R.string.action_share_add_recipients)) },
+                                lineLimits = TextFieldLineLimits.SingleLine,
+                                modifier = Modifier
+                                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryEditable)
+                                    .onFocusChanged { focusState ->
+                                        if (focusState.isFocused && isSearching) {
+                                            menuExpanded = true
+                                        }
+                                    },
+                                trailingIcon = {
+                                    if (isLoadingSearchCandidates) {
+                                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                    }
+                                },
+                                colors = OutlinedTextFieldDefaults.tonalColors().copy(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent
+                                ),
+                                shape = OutlinedTextFieldDefaults.roundedShape,
+                                labelPosition = TextFieldLabelPosition.Inside()
+                            )
+
+                            ExposedDropdownMenu(
+                                expanded = showDropdown,
+                                onDismissRequest = {
+                                    menuExpanded = false
+                                }
+                            ) {
+                                if (candidatesEmpty) {
+                                    ListItem(
+                                        content = {
+                                            Text(stringResource(R.string.empty_list_no_results_found))
+                                        },
+                                        colors = ListItemDefaults.colors(
+                                            containerColor = Color.Transparent,
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp)
+                                    )
+                                } else {
+                                    filteredCandidatesList.forEach { candidate ->
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    creatingShare = candidate
+                                                    menuExpanded = false
+                                                }
+                                        ) {
+                                            Row(verticalAlignment = CenterVertically) {
+                                                getAvatarServiceRequest?.let { getAvatarServiceRequest ->
+                                                    val (url, server) = getAvatarServiceRequest(candidate.id)
+
+                                                    RemoteIcon(
+                                                        url = url,
+                                                        server = server,
+                                                        placeholder = Icons.Outlined.AccountCircle,
+                                                        contentDescription = "",
+                                                        modifier = Modifier
+                                                            .padding(horizontal = 10.dp)
+                                                            .size(32.dp)
+                                                            .clip(CircleShape)
+                                                    )
+                                                }
+
+                                                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                                    Text(text = candidate.name, fontWeight = FontWeight.SemiBold)
+                                                    Text(candidate.id)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        if (passwordSharesList.isEmpty()) {
+                            Icon(
+                                imageVector = Icons.Default.Share,
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .size(64.dp)
+                                    .align(Alignment.CenterHorizontally)
+                                    .alpha(0.7f)
+                                    .padding(top = 16.dp)
+                            )
+                            Text(
+                                text = stringResource(R.string.password_item_not_shared),
+                                modifier = Modifier
+                                    .padding(vertical = 16.dp, horizontal = 24.dp)
+                                    .align(Alignment.CenterHorizontally),
+                                color = LocalContentColor.current.copy(alpha = 0.7f)
+                            )
+                        } else {
+                            LazyColumn(modifier = Modifier.padding(vertical = 8.dp)) {
+                                items(passwordSharesList, key = { it.id }) { shareItem ->
+                                    ListItem(
+                                        content = {
+                                            Text(shareItem.receiver.name)
+                                        },
+                                        supportingContent = {
+                                            Text(shareItem.receiver.id)
+                                        },
+                                        leadingContent = {
+                                            getAvatarServiceRequest?.let { getAvatarServiceRequest ->
+                                                val (url, server) = getAvatarServiceRequest(shareItem.receiver.id)
+
+                                                RemoteIcon(
+                                                    url = url,
+                                                    server = server,
+                                                    placeholder = Icons.Outlined.AccountCircle,
+                                                    contentDescription = "",
+                                                    modifier = Modifier.padding(horizontal = 10.dp)
+                                                        .size(32.dp)
+                                                        .clip(CircleShape)
+                                                )
+                                            }
+                                        },
+                                        trailingContent = {
+                                            IconButton(onClick = { deletingShare = shareItem }) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Delete,
+                                                    contentDescription = stringResource(R.string.action_delete_share)
+                                                )
+                                            }
+                                        },
+                                        colors = ListItemDefaults.colors(
+                                            containerColor = Color.Transparent,
+                                        ),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(
+                                                onClick = {
+                                                    editingShare = shareItem
+                                                }
+                                            )
+                                            .padding(horizontal = 12.dp)
+                                    )
+                                }
+                            }
+                        }
+                    } else {
+                        editingShare?.let { share ->
+                            BackHandler {
+                                if (!isUpdating) {
+                                    editingShare = null
+                                }
+                            }
+
+                            val (editable, setEditable) = rememberSaveable { mutableStateOf(share.editable) }
+                            val (shareable, setShareable) = rememberSaveable { mutableStateOf(share.shareable) }
+                            val expiryDateState = rememberDateTextFieldState(
+                                initialDateMillis = share.expires?.let { it * 1000L },
+                                minDateMillis = remember {
+                                    Calendar.getInstance().apply {
+                                        set(Calendar.HOUR_OF_DAY, 0)
+                                        set(Calendar.MINUTE, 0)
+                                        set(Calendar.SECOND, 0)
+                                        set(Calendar.MILLISECOND, 0)
+                                    }.timeInMillis
+                                }
+                            )
+
+                            Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+                                OutlinedDateTextField(
+                                    state = expiryDateState,
+                                    label = stringResource(R.string.share_option_expiration_date),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 6.dp)
+                                        .padding(bottom = 8.dp)
+                                )
+
+                                Row(verticalAlignment = CenterVertically) {
+                                    Checkbox(
+                                        checked = editable,
+                                        onCheckedChange = setEditable
+                                    )
+                                    Text(stringResource(R.string.share_option_can_edit))
+                                }
+
+                                if (serverResharingEnabled) {
+                                    Row(verticalAlignment = CenterVertically) {
+                                        Checkbox(
+                                            checked = shareable,
+                                            onCheckedChange = setShareable
+                                        )
+                                        Text(stringResource(R.string.share_option_can_reshare))
+                                    }
+                                }
+                            }
+
+                            if (isUpdating) {
+                                CircularProgressIndicator(
+                                    Modifier
+                                        .align(Alignment.End)
+                                        .padding(horizontal = 24.dp)
+                                        .size(12.dp)
+                                )
+                            } else {
+                                TextButton(
+                                    enabled = expiryDateState.isValid,
+                                    onClick = {
+                                        isUpdating = true
+                                        coroutineScope.launch {
+                                            val updated = onUpdateShare(UpdatedShare(
+                                                id = share.id,
+                                                editable = editable,
+                                                shareable = shareable,
+                                                expires = expiryDateState.selectedDateMillis?.let { it / 1000L }
+                                            )).await()
+                                            isUpdating = false
+                                            if (updated) {
+                                                editingShare = null
+                                            } else {
+                                                Toast.makeText(context,
+                                                    resources.getString(R.string.error_could_not_update_share), Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .align(Alignment.End)
+                                        .padding(horizontal = 24.dp)
+                                ) {
+                                    Text(text = stringResource(R.string.action_edit_share))
+                                }
+                            }
+
+                        }
+
+                        creatingShare?.let { shareRecipient ->
+                            BackHandler {
+                                if (!isUpdating) {
+                                    creatingShare = null
+                                }
+                            }
+
+                            val (editable, setEditable) = rememberSaveable { mutableStateOf(editableByDefault) }
+                            val (shareable, setShareable) = rememberSaveable { mutableStateOf(shareableByDefault && serverResharingEnabled) }
+                            val expiryDateState = rememberDateTextFieldState(
+                                minDateMillis = remember {
+                                    Calendar.getInstance().apply {
+                                        set(Calendar.HOUR_OF_DAY, 0)
+                                        set(Calendar.MINUTE, 0)
+                                        set(Calendar.SECOND, 0)
+                                        set(Calendar.MILLISECOND, 0)
+                                    }.timeInMillis
+                                }
+                            )
+
+                            if (cseEnabled) {
+                                Surface(
+                                    modifier = Modifier
+                                        .padding(horizontal = 24.dp, vertical = 16.dp)
+                                        .padding(bottom = 8.dp),
+                                    shape = MaterialTheme.shapes.small,
+                                    color = MaterialTheme.colorScheme.errorContainer
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.share_password_end_to_end_will_be_disabled),
+                                        modifier = Modifier.padding(all = 12.dp),
+                                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp)
+                                    )
+                                }
+                            }
+
+                            Column(modifier = Modifier.padding(horizontal = 18.dp)) {
+                                OutlinedDateTextField(
+                                    state = expiryDateState,
+                                    label = stringResource(R.string.share_option_expiration_date),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 6.dp)
+                                        .padding(bottom = 8.dp)
+                                )
+
+                                Row(verticalAlignment = CenterVertically) {
+                                    Checkbox(
+                                        checked = editable,
+                                        onCheckedChange = setEditable
+                                    )
+                                    Text(stringResource(R.string.share_option_can_edit))
+                                }
+
+                                if (serverResharingEnabled) {
+                                    Row(verticalAlignment = CenterVertically) {
+                                        Checkbox(
+                                            checked = shareable,
+                                            onCheckedChange = setShareable
+                                        )
+                                        Text(stringResource(R.string.share_option_can_reshare))
+                                    }
+                                }
+                            }
+
+                            if (isUpdating) {
+                                CircularProgressIndicator(
+                                    Modifier
+                                        .align(Alignment.End)
+                                        .padding(horizontal = 24.dp)
+                                        .size(12.dp)
+                                )
+                            } else {
+                                TextButton(
+                                    enabled = expiryDateState.isValid,
+                                    onClick = {
+                                        isUpdating = true
+                                        coroutineScope.launch {
+                                            val created = onCreateShare(NewShare(
+                                                password = passwordId,
+                                                receiver = shareRecipient.id,
+                                                editable = editable,
+                                                shareable = shareable,
+                                                expires = expiryDateState.selectedDateMillis?.let { it / 1000 },
+                                                type = shareRecipient.type
+                                            )).await()
+                                            isUpdating = false
+                                            if (created) {
+                                                creatingShare = null
+                                            } else {
+                                                Toast.makeText(context,
+                                                    resources.getString(R.string.error_could_not_create_share), Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .align(Alignment.End)
+                                        .padding(horizontal = 24.dp)
+                                ) {
+                                    Text(text = stringResource(R.string.action_create_share))
+                                }
+                            }
+                        }
+
+                        deletingShare?.let { share ->
+                            BackHandler {
+                                if (!isUpdating) {
+                                    deletingShare = null
+                                }
+                            }
+
+                            Column(modifier = Modifier.padding(horizontal = 24.dp)) {
+                                Text(
+                                    stringResource(
+                                        R.string.message_delete_share_with,
+                                        share.receiver.name
+                                    ))
+                            }
+
+                            if (isUpdating) {
+                                CircularProgressIndicator(
+                                    Modifier
+                                        .align(Alignment.End)
+                                        .padding(horizontal = 24.dp)
+                                        .size(12.dp)
+                                )
+                            } else {
+                                TextButton(
+                                    onClick = {
+                                        isUpdating = true
+                                        coroutineScope.launch {
+                                            val deleted = onDeleteShare(DeletedShare(share.id)).await()
+                                            isUpdating = false
+                                            if (deleted) {
+                                                deletingShare = null
+                                            } else {
+                                                Toast.makeText(context,
+                                                    resources.getString(R.string.error_could_not_delete_share), Toast.LENGTH_LONG).show()
+                                            }
+                                        }
+                                    },
+                                    modifier = Modifier
+                                        .align(Alignment.End)
+                                        .padding(horizontal = 24.dp)
+                                ) {
+                                    Text(text = stringResource(R.string.action_delete_share))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Preview
 @Composable
 fun MasterPasswordDialogPreview() {
@@ -1438,5 +1989,59 @@ fun GeneratePasswordDialogPreview() {
 fun EditOtpDialogPreview() {
     NextcloudPasswordsTheme {
         EditOtpDialog(onSaveClick = {}, onDeleteClick = {})
+    }
+}
+
+@Preview
+@Composable
+private fun SharePasswordDialogPreview() {
+    val coroutineScope = rememberCoroutineScope()
+    NextcloudPasswordsTheme {
+        SharePasswordDialog(
+            passwordId = "pass-word-id",
+            cseEnabled = true,
+            passwordSharesList = listOf(
+                Share(
+                    id = "share-share-share1",
+                    created = 0,
+                    updated = 0,
+                    expires = null,
+                    editable = true,
+                    shareable = true,
+                    updatePending = false,
+                    password = "",
+                    owner = ShareUser("you", "You"),
+                    receiver = ShareUser("user1", "User 1"),
+                    client = ""
+                ),
+                Share(
+                    id = "share-share-share2",
+                    created = 0,
+                    updated = 0,
+                    expires = null,
+                    editable = true,
+                    shareable = true,
+                    updatePending = false,
+                    password = "",
+                    owner = ShareUser("you", "You"),
+                    receiver = ShareUser("user2", "User 2"),
+                    client = ""
+                ),
+            ),
+            getRecipients = { _ -> coroutineScope.async { return@async listOf() } },
+            editableByDefault = false,
+            shareableByDefault = false,
+            serverResharingEnabled = true,
+            getAvatarServiceRequest = { _ ->
+                return@SharePasswordDialog Pair(
+                    "",
+                    Server("", "", "")
+                )
+            },
+            onDismissRequest = {},
+            onCreateShare = { _ -> coroutineScope.async { return@async true } },
+            onUpdateShare = { _ -> coroutineScope.async { return@async true } },
+            onDeleteShare = { _ -> coroutineScope.async { return@async true } }
+        )
     }
 }

@@ -12,8 +12,8 @@ interface FolderDatabaseDao {
     @Query("SELECT id FROM folders")
     suspend fun fetchAllFoldersId(): List<String>
 
-    @Query("SELECT revision FROM folders WHERE id = :id")
-    suspend fun getFolderRevision(id: String): String?
+    @Query("SELECT * FROM folders WHERE id = :id")
+    suspend fun getFolder(id: String): Folder?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertFolder(folder: Folder)

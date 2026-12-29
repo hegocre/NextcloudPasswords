@@ -12,8 +12,8 @@ interface PasswordDatabaseDao {
     @Query("SELECT id FROM passwords")
     suspend fun fetchAllPasswordsId(): List<String>
 
-    @Query("SELECT revision FROM passwords WHERE id = :id")
-    suspend fun getPasswordRevision(id: String): String?
+    @Query("SELECT * FROM passwords WHERE id = :id")
+    suspend fun getPassword(id: String): Password?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPassword(password: Password)

@@ -20,7 +20,7 @@ class ServerSettingsTest {
     @Test
     fun getRequestBody_listsEverySettingKeyInDeclarationOrder() {
         assertEquals(
-            """["user.password.security.hash","user.encryption.cse","user.session.lifetime","server.theme.color.primary"]""",
+            """["user.password.security.hash","user.encryption.cse","user.session.lifetime","server.theme.color.primary","user.sharing.editable","user.sharing.resharing","server.sharing.enabled","server.sharing.resharing"]""",
             ServerSettings.getRequestBody()
         )
     }

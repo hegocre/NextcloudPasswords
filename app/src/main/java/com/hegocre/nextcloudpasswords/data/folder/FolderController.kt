@@ -28,8 +28,8 @@ class FolderController private constructor(context: Context) {
             if (result is Result.Success) {
                 val savedFoldersSet = folderDatabase.folderDao.fetchAllFoldersId().toHashSet()
                 for (folder in result.data) {
-                    val oldRevision = folderDatabase.folderDao.getFolderRevision(folder.id)
-                    if (oldRevision == null || oldRevision != folder.revision) {
+                    val oldFolder = folderDatabase.folderDao.getFolder(folder.id)
+                    if (oldFolder == null || oldFolder != folder) {
                         folderDatabase.folderDao.insertFolder(folder)
                     }
                     savedFoldersSet.remove(folder.id)
