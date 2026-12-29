@@ -1,0 +1,8 @@
+<resources>
+    <string name="otp_fill_choose">Einmalcode auswählen</string>
+    <string name="otp_fill_target">Anmeldecode an %1$s senden</string>
+    <string name="otp_fill_locked">Öffne Passwörter mit deiner App-PIN oder aktiviere dort die biometrische Entsperrung.</string>
+    <string name="otp_fill_sign_in">Melde dich zuerst in Passwörter an.</string>
+    <string name="otp_fill_expired">Freigabe abgelaufen. Wähle den Einmalcode erneut aus.</string>
+    <string name="otp_fill_empty">Keine privaten zeitbasierten Codes verfügbar.</string>
+</resources>

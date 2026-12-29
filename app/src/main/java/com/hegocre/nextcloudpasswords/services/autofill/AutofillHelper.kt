@@ -219,7 +219,7 @@ object AutofillHelper {
     }
 
     @SuppressLint("RestrictedApi")
-    private fun Dataset.Builder.addAutofillValue(
+    internal fun Dataset.Builder.addAutofillValue(
         context: Context,
         autofillId: AutofillId,
         label: String?,
@@ -249,7 +249,7 @@ object AutofillHelper {
 
     @SuppressLint("RestrictedApi")
     @RequiresApi(Build.VERSION_CODES.R)
-    private fun Dataset.Builder.addInlineAutofillValue(
+    internal fun Dataset.Builder.addInlineAutofillValue(
         context: Context,
         autofillId: AutofillId,
         inlinePresentationSpec: InlinePresentationSpec,

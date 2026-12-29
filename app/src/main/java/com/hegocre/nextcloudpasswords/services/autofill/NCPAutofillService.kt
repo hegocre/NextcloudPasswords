@@ -145,6 +145,17 @@ class NCPAutofillService : AutofillService() {
         if (request.fillContexts.isEmpty())
             return null
 
+        if (Build.VERSION.SDK_INT >= 30 && loginException == null && userController.isLoggedIn) {
+            val structure = request.fillContexts.last().structure
+            if (structure.activityComponent.packageName != packageName) {
+                OtpField.find(structure, request.flags and FillRequest.FLAG_MANUAL_REQUEST != 0)?.let { id ->
+                    val spec = if (preferencesManager.getUseInlineAutofill())
+                        request.inlineSuggestionsRequest?.inlinePresentationSpecs?.firstOrNull() else null
+                    return OtpFillActivity.offer(this, structure.activityComponent.packageName, id, spec)
+                }
+            }
+        }
+
         val helper = AssistStructureParser(listOf(request.fillContexts.last().structure))
         val delayedHelper = AssistStructureParser(request.fillContexts.map { it.structure })
 

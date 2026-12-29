@@ -11,6 +11,7 @@ import kotlinx.serialization.Serializable
 import okhttp3.internal.publicsuffix.PublicSuffixDatabase
 import androidx.core.net.toUri
 import com.hegocre.nextcloudpasswords.data.otp.OTP
+import com.hegocre.nextcloudpasswords.data.otp.KeePassOtp
 import kotlinx.serialization.json.Json
 
 /**
@@ -133,19 +134,13 @@ data class Password(
         }
     }
 
-    fun getOTP(): Pair<String?, Long?> {
-        if (customFields.isNotBlank()) {
-            val otpField = try { Json.decodeFromString<List<CustomField>>(customFields)
-                .find { it.label == OTP.CUSTOM_FIELD_LABEL } } catch (_: Exception) { return Pair(null, null) }
-            if (otpField != null) {
-                try {
-                    val otp = Json.decodeFromString<OTP>(otpField.value)
-                    return otp.getCurrent()
-                } catch (_: Exception) {
-                    return Pair(null, null)
-                }
-            }
-        }
-        return Pair(null, null)
-    }
+    internal fun otpConfig(): OTP? = runCatching {
+        val fields = if (customFields.isBlank()) emptyList() else Json.decodeFromString<List<CustomField>>(customFields)
+        val native = fields.firstOrNull { it.label == OTP.CUSTOM_FIELD_LABEL }
+        if (native != null) Json.decodeFromString<OTP>(native.value)
+        else KeePassOtp.parse(notes, fields)
+    }.getOrNull()
+
+    fun getOTP(): Pair<String?, Long?> =
+        runCatching { otpConfig()?.getCurrent() }.getOrNull() ?: Pair(null, null)
 }

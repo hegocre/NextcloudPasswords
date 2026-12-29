@@ -188,4 +188,8 @@
     <string name="action_restore">Restore</string>
     <string name="error_could_not_delete_password">Could not delete password</string>
     <string name="error_could_not_restore_password">Could not restore password</string>
+    <string name="keepass_passkey_import">Import KeePass passkey</string>
+    <string name="keepass_passkey_imported">Passkey is available in the encrypted store.</string>
+    <string name="keepass_passkey_import_failed">Passkey import failed. Check whether the vault is unlocked and the passkey is compatible.</string>
+    <string name="keepass_passkey_import_cse_required">This passkey is already used automatically. Copying into the Passkeys folder requires client-side encryption (CSE).</string>
 </resources>

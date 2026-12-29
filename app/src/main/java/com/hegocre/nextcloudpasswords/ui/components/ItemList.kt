@@ -286,21 +286,8 @@ fun PasswordOTPRow(
         }
     }
 
-    val customFieldOtp = remember(customFields) {
-        customFields.find { it.label == OTP.CUSTOM_FIELD_LABEL }
-    }
-
-    customFieldOtp?.let { otpField ->
-        var otp by remember(otpField) {
-            mutableStateOf(
-                try {
-                    Json.decodeFromString<OTP>(otpField.value)
-                } catch (_: Exception) {
-                    null
-                }
-            )
-        }
-
+    remember(password.notes, password.customFields) { password.otpConfig() }?.let { config ->
+        var otp by remember(config) { mutableStateOf<OTP?>(config) }
         otp?.let { otpNotNull ->
             var currentOtp by remember(otpNotNull) {
                 mutableStateOf(runCatching { otpNotNull.getCurrent() }.getOrElse { Pair(null, null) })
@@ -434,6 +421,7 @@ fun PasswordOTPRow(
                             }
 
                             if (currentOtp.second != null && otpNotNull.type == OTP.Companion.Type.TOTP) {
+                                OtpCountdown(currentOtp.second!!, Modifier.align(CenterVertically))
                                 CircularProgressIndicator(
                                     progress = { progress.value },
                                     modifier = Modifier
@@ -486,7 +474,7 @@ fun PasswordOTPRow(
                         LaunchedEffect(endTimeInMillis) {
                             val remaining = endTimeInMillis - System.currentTimeMillis()
                             if (remaining > 0L) {
-                                delay(remaining.milliseconds)
+                                delay((remaining + 1).milliseconds)
                             }
                             currentOtp = otpNotNull.getCurrent()
                         }

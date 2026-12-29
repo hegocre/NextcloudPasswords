@@ -78,6 +78,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".services.autofill.OtpFillActivity"
+            android:exported="false" android:excludeFromRecents="true" />
         <service
             android:name=".services.autofill.NCPAutofillService"
             android:exported="true"
@@ -99,6 +101,21 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE"/>
             </intent-filter>
+        </service>
+        <activity
+            android:name=".data.passkey.PasskeyActivity"
+            android:exported="false" />
+        <service
+            android:name=".data.passkey.PasskeyProvider"
+            android:exported="true"
+            android:label="Nextcloud Passkeys"
+            android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.credentials.CredentialProviderService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.credentials.provider"
+                android:resource="@xml/passkey_provider" />
         </service>
     </application>
 

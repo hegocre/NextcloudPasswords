@@ -157,7 +157,7 @@ class PreferencesManager private constructor(context: Context) {
 
     suspend fun setStartScreen(value: String) = setPreference(PreferenceKeys.START_SCREEN, value)
 
-    fun getShowOTPTab(): Flow<Boolean> = getPreference(PreferenceKeys.SHOW_OTP_TAB, false)
+    fun getShowOTPTab(): Flow<Boolean> = getPreference(PreferenceKeys.SHOW_OTP_TAB, true)
     suspend fun setShowOTPTab(value: Boolean) = setPreference(PreferenceKeys.SHOW_OTP_TAB, value)
 
     fun getAppTheme(): Flow<String> = getPreference(PreferenceKeys.APP_THEME, NCPTheme.SYSTEM)

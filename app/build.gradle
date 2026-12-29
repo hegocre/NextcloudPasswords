@@ -110,6 +110,7 @@ dependencies {
     implementation 'androidx.navigation:navigation-compose:2.10.2'
     implementation 'androidx.activity:activity-compose:1.13.1'
     implementation 'androidx.biometric:biometric:1.4.0'
+    implementation 'androidx.credentials:credentials:1.6.0'
     implementation 'androidx.autofill:autofill:1.3.0'
     implementation 'androidx.work:work-runtime-ktx:2.12.0'
 

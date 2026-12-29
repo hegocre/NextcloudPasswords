@@ -1,0 +1,6 @@
+<resources>
+    <string name="keepass_passkey_import">KeePass-Passkey übernehmen</string>
+    <string name="keepass_passkey_imported">Der Passkey ist im verschlüsselten Speicher verfügbar.</string>
+    <string name="keepass_passkey_import_failed">Der Passkey konnte nicht übernommen werden. Prüfe, ob der Tresor entsperrt und der Passkey kompatibel ist.</string>
+    <string name="keepass_passkey_import_cse_required">Dieser Passkey wird bereits automatisch genutzt. Zum Kopieren in den Passkeys-Ordner ist clientseitige Verschlüsselung (CSE) erforderlich.</string>
+</resources>
