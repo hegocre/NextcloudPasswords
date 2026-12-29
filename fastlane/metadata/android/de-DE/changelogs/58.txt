@@ -1,1 +1,1 @@
-- Improve AppLock behaviour (@MiMoHo)
+- Verhalten von AppLock verbessern (@MiMoHo)
