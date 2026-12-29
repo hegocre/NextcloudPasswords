@@ -72,7 +72,7 @@ class ApiController private constructor(context: Context) {
 
     init {
         decryptCSEv1Keychain(
-            preferencesManager.getCSEv1Keychain(),
+            preferencesManager.getCSEv1Keychain().also { Log.d("Keychain", "$it") },
             preferencesManager.getMasterPassword()
         )?.let {
             _csEv1Keychain.value = it
@@ -237,6 +237,7 @@ class ApiController private constructor(context: Context) {
         val result = block(sessionCode)
 
         if (result is Result.Error && result.code == Error.API_NO_SESSION) {
+            clearSession()
             val reopened = openSession(lastSuccessfulMasterPassword)
             if (reopened) {
                 return block(sessionCode)
@@ -326,6 +327,17 @@ class ApiController private constructor(context: Context) {
     fun cancelForegroundKeepAlive() {
         foregroundKeepAliveJob?.cancel()
         foregroundKeepAliveJob = null
+    }
+
+    /**
+     * Clears the current session token and stops the keepAlive job.
+     *
+     * @return A boolean indicating if the session was successfully closed.
+     */
+    suspend fun clearSession() {
+        cancelForegroundKeepAlive()
+        sessionRenewedTime = null
+        _sessionOpen.emit(false)
     }
 
     /**

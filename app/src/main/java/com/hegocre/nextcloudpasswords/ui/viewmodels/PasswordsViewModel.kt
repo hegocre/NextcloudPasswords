@@ -274,7 +274,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             _isRefreshing.emit(true)
             try {
-                apiController.closeSession()
+                apiController.clearSession()
                 if (apiController.openSession(password)) {
                     sync()
                     _showSessionOpenError.emit(true)
