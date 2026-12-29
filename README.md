@@ -42,8 +42,8 @@ You can download the app from multiple sources. Keep in mind that each repositor
 There are many ways you can contribute, including:
 
 - Spread the word! Share the application to help the community grow. A review on Google Play is highly appreciated ⭐
-- Help [translate the app](https://translations.hegocre.com/nextcloud-passwords)!. Make the app multilingual. The more languages, the more people it reaches! 🌏
-- Contribute with the development. Hop to the [Issues](https://github.com/hegocre/NextcloudPasswords/issues) page, and if you feel like working on something, be my guest! 🧑🏽‍💻
+- Help [translate the app](https://translations.hegocre.com/nextcloud-passwords) or fix translating mistakes! Make the app multilingual. The more languages, the more people it reaches! 🌏
+- Contribute with the development. Hop on to the [Issues](https://github.com/hegocre/NextcloudPasswords/issues) page, and if you feel like working on something, be my guest! Keep in mind the [Contributing Guidelines](CONTRIBUTING.md) 🧑🏽‍💻
 - [Make a donation](https://paypal.me/hegocre). Your generosity is the only source of income, and any small tip will be invested in coffee in order to survive those long coding nights 😴
 
 ## Contact
