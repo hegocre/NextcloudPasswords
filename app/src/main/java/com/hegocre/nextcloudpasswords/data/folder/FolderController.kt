@@ -1,7 +1,10 @@
 package com.hegocre.nextcloudpasswords.data.folder
 
 import android.content.Context
+import android.util.Log
+import androidx.room.withTransaction
 import com.hegocre.nextcloudpasswords.api.ApiController
+import com.hegocre.nextcloudpasswords.data.user.UserController
 import com.hegocre.nextcloudpasswords.databases.AppDatabase
 import com.hegocre.nextcloudpasswords.utils.common.Result
 import kotlinx.coroutines.Dispatchers
@@ -17,26 +20,39 @@ import kotlinx.coroutines.withContext
 class FolderController private constructor(context: Context) {
     private val folderDatabase = AppDatabase.getInstance(context)
     private val apiController = ApiController.getInstance(context)
+    private val userController = UserController.getInstance(context)
 
     /**
-     * Sync the folders obtained from the [ApiController] with the cached ones.
+     * Sync the folders obtained from the [ApiController] with the cached ones. They are discarded if
+     * the active account changes in the meantime.
      *
      */
     suspend fun syncFolders() {
         withContext(Dispatchers.IO) {
+            val accountGeneration = userController.accountGeneration
             val result = apiController.listFolders()
             if (result is Result.Success) {
-                val savedFoldersSet = folderDatabase.folderDao.fetchAllFoldersId().toHashSet()
-                for (folder in result.data) {
-                    val oldRevision = folderDatabase.folderDao.getFolderRevision(folder.id)
-                    if (oldRevision == null || oldRevision != folder.revision) {
-                        folderDatabase.folderDao.insertFolder(folder)
-                    }
-                    savedFoldersSet.remove(folder.id)
+                userController.runIfAccountUnchanged(accountGeneration) {
+                    updateCache(result.data)
                 }
-                for (id in savedFoldersSet) {
-                    folderDatabase.folderDao.deleteFolder(id)
+            } else if (result is Result.Error) {
+                Log.e("FolderController", "Error listing folders, code ${result.code}")
+            }
+        }
+    }
+
+    private suspend fun updateCache(folders: List<Folder>) {
+        folderDatabase.withTransaction {
+            val savedFoldersSet = folderDatabase.folderDao.fetchAllFoldersId().toHashSet()
+            for (folder in folders) {
+                val oldRevision = folderDatabase.folderDao.getFolderRevision(folder.id)
+                if (oldRevision == null || oldRevision != folder.revision) {
+                    folderDatabase.folderDao.insertFolder(folder)
                 }
+                savedFoldersSet.remove(folder.id)
+            }
+            for (id in savedFoldersSet) {
+                folderDatabase.folderDao.deleteFolder(id)
             }
         }
     }

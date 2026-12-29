@@ -13,11 +13,13 @@ import com.hegocre.nextcloudpasswords.data.password.DeletedPassword
 import com.hegocre.nextcloudpasswords.data.password.NewPassword
 import com.hegocre.nextcloudpasswords.data.password.Password
 import com.hegocre.nextcloudpasswords.data.password.UpdatedPassword
+import com.hegocre.nextcloudpasswords.data.serversettings.ServerSettings
 import com.hegocre.nextcloudpasswords.data.user.UserController
 import com.hegocre.nextcloudpasswords.utils.common.Error
 import com.hegocre.nextcloudpasswords.utils.network.OkHttpRequest
 import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
 import com.hegocre.nextcloudpasswords.utils.common.Result
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -36,16 +38,15 @@ import kotlin.time.Duration.Companion.seconds
  *
  * @param context Context of the application.
  */
-class ApiController private constructor(context: Context) {
-    private val server = UserController.getInstance(context).getServer()
+class ApiController private constructor(private final val context: Context) {
 
     private val preferencesManager = PreferencesManager.getInstance(context)
 
-    private val passwordsApi = PasswordsApi.getInstance(server)
-    private val foldersApi = FoldersApi.getInstance(server)
-    private val sessionApi = SessionApi.getInstance(server)
-    private val serviceApi = ServiceApi.getInstance(server)
-    private val settingsApi = SettingsApi.getInstance(server)
+    private val passwordsApi = PasswordsApi.getInstance(context)
+    private val foldersApi = FoldersApi.getInstance(context)
+    private val sessionApi = SessionApi.getInstance(context)
+    private val serviceApi = ServiceApi.getInstance(context)
+    private val settingsApi = SettingsApi.getInstance(context)
 
     private var sessionCode: String? = null
     private var sessionRenewedTime: Long? = null
@@ -64,15 +65,27 @@ class ApiController private constructor(context: Context) {
     val sessionOpen: StateFlow<Boolean>
         get() = _sessionOpen.asStateFlow()
 
+    private var serverSettingsJob: Job? = null
+
     init {
         decryptCSEv1Keychain(
             preferencesManager.getCSEv1Keychain(),
-            preferencesManager.getMasterPassword()
+            UserController.getInstance(context).getMasterPassword()
         )?.let {
             _csEv1Keychain.value = it
         }
 
-        CoroutineScope(Dispatchers.IO).launch {
+        refreshServerSettings()
+        OkHttpRequest.getInstance().allowInsecureRequests =
+            preferencesManager.getSkipCertificateValidation()
+    }
+
+    /**
+     * Requests the settings of the active server, retrying until they are received.
+     */
+    private fun refreshServerSettings() {
+        serverSettingsJob?.cancel()
+        serverSettingsJob = CoroutineScope(Dispatchers.IO).launch {
             var result = settingsApi.get()
             while (result !is Result.Success) {
                 Log.e("ServerSettings", "Error getting server settings")
@@ -85,8 +98,6 @@ class ApiController private constructor(context: Context) {
             preferencesManager.setServerSettings(settings)
             preferencesManager.setInstanceColor(settings.themeColorPrimary)
         }
-        OkHttpRequest.getInstance().allowInsecureRequests =
-            preferencesManager.getSkipCertificateValidation()
     }
 
     private fun decryptCSEv1Keychain(
@@ -111,7 +122,9 @@ class ApiController private constructor(context: Context) {
      *
      * @param masterPassword Master password to request the session, if provided, and not needed
      * if no CSE used.
-     * @return A boolean indicating if the session was successfully opened.
+     * @param accountGeneration The [UserController.accountGeneration] the master password belongs to.
+     * @return A boolean indicating if the session was successfully opened. Always false if the active
+     * account changes in the meantime.
      * @throws PWDv1ChallengeMasterKeyNeededException If there is no master key provided, but one is
      * needed.
      * @throws PWDv1ChallengeMasterKeyInvalidException If a master key was provided, but is not valid.
@@ -121,17 +134,25 @@ class ApiController private constructor(context: Context) {
         PWDv1ChallengeMasterKeyInvalidException::class,
         OkHttpRequest.Companion.LocalNetworkAccessPermissionRequiredException::class
     )
-    suspend fun openSession(masterPassword: String?): Boolean = withContext(Dispatchers.Default) {
+    suspend fun openSession(
+        masterPassword: String?,
+        accountGeneration: Int = UserController.getInstance(context).accountGeneration
+    ): Boolean = withContext(Dispatchers.Default) {
+        val userController = UserController.getInstance(context)
+        if (accountGeneration != userController.accountGeneration) return@withContext false
         val effectiveMasterPassword = masterPassword ?: lastSuccessfulMasterPassword
 
         decryptCSEv1Keychain(
             preferencesManager.getCSEv1Keychain(),
             effectiveMasterPassword
         )?.let {
-            _csEv1Keychain.value = it
+            userController.runIfAccountUnchanged(accountGeneration) {
+                _csEv1Keychain.value = it
+            }
         }
 
         val requestResult = sessionApi.requestSession()
+        if (accountGeneration != userController.accountGeneration) return@withContext false
 
         val secretResult = if (requestResult is Result.Success) {
             requestResult.data.solve(effectiveMasterPassword)
@@ -144,7 +165,9 @@ class ApiController private constructor(context: Context) {
                         throw PWDv1ChallengeMasterKeyNeededException()
                     } else {
                         decryptCSEv1Keychain(cachedKeychain, effectiveMasterPassword)?.let {
-                            _csEv1Keychain.value = it
+                            userController.runIfAccountUnchanged(accountGeneration) {
+                                _csEv1Keychain.value = it
+                            }
                         } ?: throw PWDv1ChallengeMasterKeyInvalidException() // Could not decrypt
                     }
                 }
@@ -152,12 +175,12 @@ class ApiController private constructor(context: Context) {
                 when (requestResult.code) {
                     Error.API_TIMEOUT -> Log.e(
                         "API Controller",
-                        "Timeout requesting session, user ${server.username}"
+                        "Timeout requesting session, user ${getServer().username}"
                     )
 
                     Error.API_BAD_RESPONSE -> Log.e(
                         "API Controller",
-                        "Bad response on session request, user ${server.username}"
+                        "Bad response on session request, user ${getServer().username}"
                     )
                 }
             }
@@ -170,16 +193,24 @@ class ApiController private constructor(context: Context) {
             return@withContext if (secretResult is Result.Error && secretResult.code == Error.API_NO_CSE) {
                 // No encryption, we need no session
                 // Clear old keychain, if CSE was disabled
-                preferencesManager.setCSEv1Keychain(null)
-                _sessionOpen.emit(true)
-                true
+                userController.runIfAccountUnchanged(accountGeneration) {
+                    preferencesManager.setCSEv1Keychain(null)
+                    _sessionOpen.emit(true)
+                }
             } else {
                 // Error opening session
                 false
             }
         }
 
-        val openedSessionRequest = sessionApi.openSession(secret)
+        val openedSessionRequest = try {
+            sessionApi.openSession(secret)
+        } catch (e: PWDv1ChallengeMasterKeyInvalidException) {
+            // Rejected for the previous account, which says nothing about the active one
+            if (accountGeneration != userController.accountGeneration) return@withContext false
+            throw e
+        }
+        if (accountGeneration != userController.accountGeneration) return@withContext false
 
         val (newSessionCode, encryptedKeychainJson) = if (openedSessionRequest is Result.Success) {
             openedSessionRequest.data
@@ -188,33 +219,34 @@ class ApiController private constructor(context: Context) {
                 when (openedSessionRequest.code) {
                     Error.API_TIMEOUT -> Log.e(
                         "API Controller",
-                        "Timeout opening session, user ${server.username}"
+                        "Timeout opening session, user ${getServer().username}"
                     )
 
                     Error.API_BAD_RESPONSE -> Log.e(
                         "API Controller",
-                        "Bad response on session open, user ${server.username}"
+                        "Bad response on session open, user ${getServer().username}"
                     )
                 }
             }
             return@withContext false
         }
 
-        preferencesManager.setCSEv1Keychain(encryptedKeychainJson)
+        return@withContext userController.runIfAccountUnchanged(accountGeneration) {
+            preferencesManager.setCSEv1Keychain(encryptedKeychainJson)
 
-        encryptedKeychainJson.let {
-            effectiveMasterPassword?.let { masterPassword ->
-                val keysJson = CSEv1Keychain.decryptJson(encryptedKeychainJson, masterPassword)
-                _csEv1Keychain.value = CSEv1Keychain.fromJson(keysJson)
-                lastSuccessfulMasterPassword = masterPassword
+            encryptedKeychainJson.let {
+                effectiveMasterPassword?.let { masterPassword ->
+                    val keysJson = CSEv1Keychain.decryptJson(encryptedKeychainJson, masterPassword)
+                    _csEv1Keychain.value = CSEv1Keychain.fromJson(keysJson)
+                    lastSuccessfulMasterPassword = masterPassword
+                }
             }
-        }
-        sessionCode = newSessionCode
-        sessionRenewedTime = System.currentTimeMillis()
-        keepAlive() // Start keepAlive job
+            sessionCode = newSessionCode
+            sessionRenewedTime = System.currentTimeMillis()
+            keepAlive() // Start keepAlive job
 
-        _sessionOpen.emit(true)
-        return@withContext true
+            _sessionOpen.emit(true)
+        }
     }
 
     /**
@@ -310,7 +342,16 @@ class ApiController private constructor(context: Context) {
 
             if (!success) {
                 // Session expired during active use, attempt re-open
-                if (!openSession(lastSuccessfulMasterPassword)) {
+                val reopened = try {
+                    openSession(lastSuccessfulMasterPassword)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Shown to the user when the session is opened again from the app
+                    Log.e("API Controller", "Error reopening session", e)
+                    false
+                }
+                if (!reopened) {
                     _sessionOpen.emit(false)
                 }
             }
@@ -339,6 +380,40 @@ class ApiController private constructor(context: Context) {
             // Session was not closed, some error happened
             false
         }
+    }
+
+    /**
+     * Discards everything that belongs to the previous account, both in memory and in the app
+     * storage. Needs to be called after a different server has been made active.
+     *
+     * @param previousServer The server that was active before, where the session will be closed, or
+     * null to not close it.
+     */
+    fun resetSession(previousServer: Server?) {
+        cancelForegroundKeepAlive()
+
+        val previousSessionCode = sessionCode
+        sessionCode = null
+        sessionRenewedTime = null
+        lastSuccessfulMasterPassword = null
+        _sessionOpen.value = false
+        _csEv1Keychain.value = null
+        serverSettings.value = ServerSettings()
+
+        preferencesManager.setCSEv1Keychain(null)
+        preferencesManager.setServerSettings(null)
+
+        if (previousServer != null && previousSessionCode != null) {
+            // Not awaited, so that switching accounts does not depend on the previous server
+            CoroutineScope(Dispatchers.IO).launch {
+                sessionApi.closeSession(previousSessionCode, previousServer)
+            }
+        }
+
+        // May have been changed when logging in to the new server
+        OkHttpRequest.getInstance().allowInsecureRequests =
+            preferencesManager.getSkipCertificateValidation()
+        refreshServerSettings()
     }
 
     /**
@@ -487,11 +562,16 @@ class ApiController private constructor(context: Context) {
         return result is Result.Success
     }
 
+    fun getServer() = UserController.getInstance(context).getServer()
+
     fun getFaviconServiceRequest(url: String): Pair<String, Server> =
-        Pair(serviceApi.getFaviconUrl(url), server)
+        Pair(serviceApi.getFaviconUrl(url), getServer())
 
     fun getAvatarServiceRequest(): Pair<String, Server> =
-        Pair(serviceApi.getAvatarUrl(), server)
+        Pair(serviceApi.getAvatarUrl(), getServer())
+
+    fun getAvatarServiceUrl(server: Server) = serviceApi.getAvatarUrl(server)
+
 
     companion object {
         private var instance: ApiController? = null

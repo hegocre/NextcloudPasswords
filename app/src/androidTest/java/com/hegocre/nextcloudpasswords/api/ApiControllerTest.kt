@@ -2,8 +2,10 @@ package com.hegocre.nextcloudpasswords.api
 
 import android.content.Context
 import androidx.test.platform.app.InstrumentationRegistry
+import com.hegocre.nextcloudpasswords.data.user.UserController
 import com.hegocre.nextcloudpasswords.utils.network.OkHttpRequest
 import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert
 import org.junit.Before
 import org.junit.Test
@@ -15,10 +17,8 @@ class ApiControllerTest {
     @Before
     fun setup() {
         context = InstrumentationRegistry.getInstrumentation().targetContext
-        with(PreferencesManager.getInstance(context)) {
-            setLoggedInServer("")
-            setLoggedInUser("")
-            setLoggedInPassword("")
+        with(UserController.getInstance(context)) {
+            runBlocking { logIn("", "", "") }
         }
     }
 

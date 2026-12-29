@@ -33,8 +33,10 @@ import com.hegocre.nextcloudpasswords.utils.network.OkHttpRequest
 import com.hegocre.nextcloudpasswords.utils.common.enableEdgeToEdgeWithoutNavigationBarScrim
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.hegocre.nextcloudpasswords.services.autofill.AutofillData
 import com.hegocre.nextcloudpasswords.services.autofill.PasswordAutofillData
 
@@ -93,11 +95,8 @@ class MainActivity : FragmentActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                passwordsViewModel.clientDeauthorized.collect { deauthorized ->
-                    if (deauthorized) {
-                        Toast.makeText(this@MainActivity, R.string.client_deauthorized_toast, Toast.LENGTH_LONG).show()
-                        logOut()
-                    }
+                passwordsViewModel.clientDeauthorized.collect { accountGeneration ->
+                    if (accountGeneration != null) logOutRevokedAccount(accountGeneration)
                 }
             }
         }
@@ -139,6 +138,24 @@ class MainActivity : FragmentActivity() {
         logOutScope.launch {
             ApiController.getInstance(this@MainActivity).closeSession()
             UserController.getInstance(this@MainActivity).logOut()
+            triggerRebirth()
+        }
+    }
+
+    /**
+     * Logs out only the account whose access has been revoked, and starts over with another one, or
+     * with the login screen if there are no more accounts.
+     */
+    private suspend fun logOutRevokedAccount(accountGeneration: Int) {
+        // Must not stop halfway if this screen is closed
+        withContext(NonCancellable) {
+            val server = UserController.getInstance(this@MainActivity)
+                .logOutRevokedAccount(accountGeneration) ?: return@withContext
+            Toast.makeText(
+                this@MainActivity,
+                "${server.username}: ${getString(R.string.client_deauthorized_toast)}",
+                Toast.LENGTH_LONG
+            ).show()
             triggerRebirth()
         }
     }

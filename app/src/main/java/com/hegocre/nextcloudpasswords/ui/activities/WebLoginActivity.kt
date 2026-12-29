@@ -7,9 +7,11 @@ import android.webkit.WebStorage
 import android.webkit.WebView
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.lifecycle.lifecycleScope
 import com.hegocre.nextcloudpasswords.data.user.UserController
 import com.hegocre.nextcloudpasswords.ui.components.NCPWebLoginScreen
 import com.hegocre.nextcloudpasswords.utils.common.enableEdgeToEdgeWithoutNavigationBarScrim
+import kotlinx.coroutines.launch
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
@@ -46,19 +48,23 @@ class WebLoginActivity : ComponentActivity() {
 
         val intent = Intent()
         if (user != null && password != null && server != null) {
-            UserController.getInstance(this).logIn(
-                server,
-                user,
-                password
-            )
-            intent.putExtra("loggedIn", true)
-            setResult(RESULT_OK, intent)
+            val userController = UserController.getInstance(this)
+            lifecycleScope.launch {
+                userController.logIn(
+                    server,
+                    user,
+                    password
+                )
+                // Only return once the login is stored, as the main screen depends on it
+                intent.putExtra("loggedIn", true)
+                setResult(RESULT_OK, intent)
+                finish()
+            }
         } else {
             intent.putExtra("loggedIn", false)
             setResult(RESULT_CANCELED, intent)
+            finish()
         }
-
-        finish()
     }
 
     override fun onDestroy() {

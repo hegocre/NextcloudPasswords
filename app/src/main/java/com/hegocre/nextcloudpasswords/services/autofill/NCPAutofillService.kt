@@ -349,7 +349,7 @@ class NCPAutofillService : AutofillService() {
         }
 
         // Ensure Session is open
-        if (!apiController.sessionOpen.value && !apiController.openSession(preferencesManager.getMasterPassword())) {
+        if (!apiController.sessionOpen.value && !apiController.openSession(userController.getMasterPassword())) {
             throw IllegalStateException("Session is not open and cannot be opened, cannot save")
         }
 

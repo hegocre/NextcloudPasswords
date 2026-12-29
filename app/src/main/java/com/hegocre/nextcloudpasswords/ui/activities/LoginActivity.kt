@@ -23,8 +23,10 @@ class LoginActivity : ComponentActivity() {
             NCPLoginScreen(
                 loginIntent = loginIntent,
                 onLoginSuccess = {
+                    // Start over, as the existing screens may hold data of another account
                     val intent = Intent("com.hegocre.nextcloudpasswords.action.main")
                         .setPackage(packageName)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
                     startActivity(intent)
                     finish()
                 },

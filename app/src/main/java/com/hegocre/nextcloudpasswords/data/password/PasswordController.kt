@@ -1,7 +1,10 @@
 package com.hegocre.nextcloudpasswords.data.password
 
 import android.content.Context
+import android.util.Log
+import androidx.room.withTransaction
 import com.hegocre.nextcloudpasswords.api.ApiController
+import com.hegocre.nextcloudpasswords.data.user.UserController
 import com.hegocre.nextcloudpasswords.databases.AppDatabase
 import com.hegocre.nextcloudpasswords.utils.common.Result
 import kotlinx.coroutines.Dispatchers
@@ -17,28 +20,43 @@ import kotlinx.coroutines.withContext
 class PasswordController private constructor(context: Context) {
     private val passwordDatabase = AppDatabase.getInstance(context)
     private val apiController = ApiController.getInstance(context)
+    private val userController = UserController.getInstance(context)
 
     /**
-     * Sync the passwords obtained from the [ApiController] with the cached ones.
+     * Sync the passwords obtained from the [ApiController] with the cached ones. They are discarded if
+     * the active account changes in the meantime.
      *
      */
     suspend fun syncPasswords() {
         withContext(Dispatchers.IO) {
+            val accountGeneration = userController.accountGeneration
             val result = apiController.listPasswords()
             val trashedResult = apiController.listTrashedPasswords()
             if (result is Result.Success && trashedResult is Result.Success) {
-                val savedPasswordsSet =
-                    passwordDatabase.passwordDao.fetchAllPasswordsId().toHashSet()
-                for (password in result.data.plus(trashedResult.data)) {
-                    val oldRevision = passwordDatabase.passwordDao.getPasswordRevision(password.id)
-                    if (oldRevision == null || oldRevision != password.revision) {
-                        passwordDatabase.passwordDao.insertPassword(password)
-                    }
-                    savedPasswordsSet.remove(password.id)
+                userController.runIfAccountUnchanged(accountGeneration) {
+                    updateCache(result.data.plus(trashedResult.data))
                 }
-                for (id in savedPasswordsSet) {
-                    passwordDatabase.passwordDao.deletePassword(id)
+            } else {
+                listOf(result, trashedResult).filterIsInstance<Result.Error>().forEach {
+                    Log.e("PasswordController", "Error listing passwords, code ${it.code}")
                 }
+            }
+        }
+    }
+
+    private suspend fun updateCache(passwords: List<Password>) {
+        passwordDatabase.withTransaction {
+            val savedPasswordsSet =
+                passwordDatabase.passwordDao.fetchAllPasswordsId().toHashSet()
+            for (password in passwords) {
+                val oldRevision = passwordDatabase.passwordDao.getPasswordRevision(password.id)
+                if (oldRevision == null || oldRevision != password.revision) {
+                    passwordDatabase.passwordDao.insertPassword(password)
+                }
+                savedPasswordsSet.remove(password.id)
+            }
+            for (id in savedPasswordsSet) {
+                passwordDatabase.passwordDao.deletePassword(id)
             }
         }
     }
