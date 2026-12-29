@@ -1,0 +1,23 @@
+<resources>
+    <string name="history_title">Change history</string>
+    <string name="history_partial">Some versions could not be decrypted.</string>
+    <string name="history_stale">This entry has changed. Sync before restoring a value.</string>
+    <string name="history_empty">No previous values found.</string>
+    <string name="history_local">Local drafts only, available until the next sync.</string>
+    <string name="history_unavailable">History unavailable. Check your connection and unlock the vault, then try again.</string>
+    <string name="history_folder_missing">Folder unavailable</string>
+    <string name="history_blank">Empty</string>
+    <string name="history_yes">Yes</string>
+    <string name="history_no">No</string>
+    <string name="history_show">Show value</string>
+    <string name="history_hide">Hide value</string>
+    <string name="history_copy">Copy previous value</string>
+    <string name="history_use">Restore</string>
+    <string name="history_close">Close</string>
+    <string name="history_back">Back</string>
+    <string name="history_retry">Retry</string>
+    <string name="history_question">Restore “%1$s”?</string>
+    <string name="history_explain">Only this field will be replaced in the vault. Other fields stay as they are. This does not change your sign-in details at the service.</string>
+    <string name="history_failed">Could not restore the value. Sync and try again.</string>
+    <string name="history_saved">Field restored in vault</string>
+</resources>
