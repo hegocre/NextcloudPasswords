@@ -10,6 +10,7 @@ internal data class OfflineChange(
     val value: Password,
     val attempted: Boolean = false,
     val conflict: Boolean = false,
+    val history: List<Password> = emptyList(),
 ) {
     enum class Operation { CREATE, UPDATE, TRASH, RESTORE }
     enum class Action { SEND, APPLIED, REVIEW }
@@ -68,9 +69,10 @@ internal data class OfflineChange(
                 OfflineChange(previous?.op ?: Operation.UPDATE, original.copy(
                     password = password, label = label, username = username, url = url, notes = notes,
                     customFields = customFields, hash = hash, cseType = cseType, cseKey = cseKey,
+                    updated = (System.currentTimeMillis() / 1000).toInt(),
                     folder = folder, edited = edited.takeIf { it > 0 } ?: (System.currentTimeMillis()/1000).toInt(),
                     hidden = hidden, favorite = favorite
-                ))
+                ), history = listOf(original.copy(created = original.updated)) + previous?.history.orEmpty().take(19))
             }
         }
     }

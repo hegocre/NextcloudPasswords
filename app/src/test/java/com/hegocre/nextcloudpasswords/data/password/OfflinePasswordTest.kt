@@ -49,4 +49,19 @@ class OfflinePasswordTest {
         assertEquals(Action.REVIEW, deleted.next(listOf(row.copy(trashed = true, label = "Changed"))))
         assertEquals(Action.SEND, OfflineChange(Operation.RESTORE, row).next(listOf(deleted.value)))
     }
+
+    @Test fun queuedEditsRetainTwentyLocalSnapshotsAndReadLegacyJournals() {
+        var item = Json.decodeFromString<OfflineChange>(Json.encodeToString(draft))
+        assertTrue(item.history.isEmpty())
+        repeat(23) { i ->
+            item = OfflineChange.edit(item, item.value, item.updateBody().copy(username = "user-$i"))
+        }
+        val restored = Json.decodeFromString<OfflineChange>(Json.encodeToString(item))
+        assertEquals("user-22", restored.value.username)
+        assertEquals(20, restored.history.size)
+        assertEquals("user-21", restored.history.first().username)
+        assertEquals("user-2", restored.history.last().username)
+        assertEquals("user-22", restored.createBody().username)
+        assertFalse(Json.encodeToString(restored.createBody()).contains("user-21"))
+    }
 }
