@@ -189,4 +189,27 @@
     <string name="action_restore">Restaurar</string>
     <string name="error_could_not_delete_password">No se ha podido eliminar la contraseña</string>
     <string name="error_could_not_restore_password">No se ha podido restaurar la contraseña</string>
+    <string name="label_share">Compartir</string>
+    <string name="password_shared_by">Esta contraseña le ha sido compartida por %1$s.</string>
+    <string name="password_attr_shared">Compartida</string>
+    <string name="action_share_password">Compartir contraseña</string>
+    <string name="action_edit_share">Editar compartición</string>
+    <string name="action_create_share">Crear compartición</string>
+    <string name="action_delete_share">Eliminar compartición</string>
+    <string name="action_share_add_recipients">Añadir receptores</string>
+    <string name="title_edit_share_with">Editar compartición con %1$s</string>
+    <string name="title_create_share_with">Crear compartición con %1$s</string>
+    <string name="title_delete_share_with">Eliminar compartición con %1$s</string>
+    <string name="share_password_end_to_end_will_be_disabled">La encriptación de extremo a extremo se desactivará para esta contraseña si es compartida</string>
+    <string name="password_item_not_shared">Contraseña no compartida</string>
+    <string name="share_option_can_edit">Puede editar</string>
+    <string name="share_option_can_reshare">Puede compartir</string>
+    <string name="share_option_expiration_date">Fecha de expiración</string>
+    <string name="error_invalid_date_format">Formato de fecha inválido (%1$s)</string>
+    <string name="error_date_must_be_in_future">La fecha debe estar en el futuro</string>
+    <string name="error_could_not_delete_share">No se ha podido eliminar la compartición</string>
+    <string name="error_could_not_create_share">No se ha podido crear la compartición</string>
+    <string name="error_could_not_update_share">No se ha podido actualizar la compartición</string>
+    <string name="message_delete_share_with">¿Está seguro de que desea eliminar la compartición con %1$s?</string>
+    <string name="password_shared_null_placeholder">un usuario</string>
 </resources>
