@@ -78,19 +78,19 @@ class AssistStructureParser(assistStructures: List<AssistStructure>) {
                 when (fieldType) {
                     FIELD_TYPE_USERNAME -> {
                         if (!usernameAutofillIds.contains(autofillId)) {
-                            usernameAutofillData.add(Pair(autofillId, node.autofillValue?.textValue.toString()))
+                            usernameAutofillData.add(Pair(autofillId, node.autofillValue?.textValue?.toString()))
                         }
                     }
                     FIELD_TYPE_PASSWORD -> {
                         if (!passwordAutofillIds.contains(autofillId)) {
-                            passwordAutofillData.add(Pair(autofillId, node.autofillValue?.textValue.toString()))
+                            passwordAutofillData.add(Pair(autofillId, node.autofillValue?.textValue?.toString()))
                             // We save the autofillId of the field above the password field,
                             // in case we don't find any explicit username field
                             candidateTextAutofillData = lastTextAutofillData
                         }
                     }
                     FIELD_TYPE_TEXT -> {
-                        lastTextAutofillData = Pair(autofillId, node.autofillValue?.textValue.toString())
+                        lastTextAutofillData = Pair(autofillId, node.autofillValue?.textValue?.toString())
                     }
                 }
             }
