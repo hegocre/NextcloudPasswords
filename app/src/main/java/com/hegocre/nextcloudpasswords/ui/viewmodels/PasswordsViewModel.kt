@@ -110,6 +110,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         val orderBy: String = PreferencesManager.ORDER_BY_TITLE_ASCENDING,
         val searchByUsername: Boolean = true,
         val strictUrlMatching: Boolean = true,
+        val searchInCustomFields: Boolean = false
     )
 
     private fun ListOptions.passwordComparator(): Comparator<Password> = when (orderBy) {
@@ -130,8 +131,9 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
         preferencesManager.getOrderBy(),
         preferencesManager.getSearchByUsername(),
         preferencesManager.getUseStrictUrlMatching(),
-    ) { orderBy, searchByUsername, strictUrlMatching ->
-        ListOptions(orderBy, searchByUsername, strictUrlMatching)
+        preferencesManager.getSearchInCustomFields()
+    ) { orderBy, searchByUsername, strictUrlMatching, searchInCustomFields ->
+        ListOptions(orderBy, searchByUsername, strictUrlMatching, searchInCustomFields)
     }
 
     val passwords: StateFlow<ListDecryptionState<Password>> = combine(
@@ -195,7 +197,7 @@ class PasswordsViewModel(application: Application) : AndroidViewModel(applicatio
     ) { passwords, folders, query, options ->
         val visiblePasswords = passwords.decryptedList.filter { !it.trashed && !it.hidden }
         val matchedPasswords = visiblePasswords.filter {
-            it.matches(query, options.strictUrlMatching)
+            it.matches(query, options.strictUrlMatching, options.searchInCustomFields)
                     || (options.searchByUsername && it.username.contains(query, ignoreCase = true))
         }
         val sortedPasswords = matchedPasswords.sortedWith(options.passwordComparator())
