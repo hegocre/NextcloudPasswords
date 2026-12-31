@@ -115,7 +115,11 @@ data class Password(
         return decryptedPassword
     }
 
-    fun matches(query: String, strictUrlMatching: Boolean = true): Boolean {
+    fun matches(query: String, strictUrlMatching: Boolean = true, searchInCustomFields: Boolean = false): Boolean {
+        if (query.isBlank()) {
+            return true
+        }
+
         if (label.contains(query, ignoreCase = true)) {
             return true
         }
@@ -126,8 +130,25 @@ data class Password(
             } ?: return false
             val passwordDomain = (url.toUri().host ?: "https://$url".toUri().host)?.let {
                 if (strictUrlMatching) it else PublicSuffixDatabase.get().getEffectiveTldPlusOne(it)
-            } ?: return false
-            return (queryDomain == passwordDomain || "www.$queryDomain" == passwordDomain || "www.$passwordDomain" == queryDomain)
+            }
+            if (passwordDomain != null) {
+                if (queryDomain == passwordDomain || "www.$queryDomain" == passwordDomain || "www.$passwordDomain" == queryDomain)
+                    return true
+            }
+
+            if (!searchInCustomFields || customFields.isBlank()) return false
+
+            val customFieldList = Json.decodeFromString<List<CustomField>>(customFields)
+            return customFieldList.any { field ->
+                if (field.type == CustomField.TYPE_URL) {
+                    val fieldDomain = (field.value.toUri().host ?: "https://${field.value}".toUri().host)?.let {
+                        if (strictUrlMatching) it else PublicSuffixDatabase.get().getEffectiveTldPlusOne(it)
+                    } ?: return@any false
+                    if (queryDomain == fieldDomain || "www.$queryDomain" == fieldDomain || "www.$fieldDomain" == queryDomain)
+                        return@any true
+                }
+                false
+            }
         } catch (_: Exception) {
             return false
         }

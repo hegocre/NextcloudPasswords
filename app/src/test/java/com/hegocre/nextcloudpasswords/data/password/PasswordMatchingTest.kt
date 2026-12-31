@@ -42,6 +42,13 @@ class PasswordMatchingTest {
     )
 
     @Test
+    fun matches_blankQuery_returnsTrue() {
+        val password = createPassword()
+        assertTrue(password.matches(""))
+        assertTrue(password.matches("   "))
+    }
+
+    @Test
     fun matches_labelContainsQuery_returnsTrue() {
         val password = createPassword(label = "Nextcloud Vault")
         assertTrue(password.matches("Nextcloud"))

@@ -186,6 +186,12 @@ class PreferencesManager internal constructor(
     suspend fun setUseStrictUrlMatching(value: Boolean) =
         setPreference(PreferenceKeys.USE_STRICT_URL_MATCHING, value)
 
+    fun getSearchInCustomFields(): Flow<Boolean> =
+        getPreference(PreferenceKeys.SEARCH_IN_CUSTOM_FIELDS, false)
+
+    suspend fun setSearchInCustomFields(value: Boolean) =
+        setPreference(PreferenceKeys.SEARCH_IN_CUSTOM_FIELDS, value)
+
     fun getAutofillIgnoredPackages(): Flow<Set<String>> =
         getPreference(PreferenceKeys.AUTOFILL_IGNORED_PACKAGES, emptySet())
 
@@ -267,6 +273,7 @@ class PreferencesManager internal constructor(
             val INSTANCE_COLOR = stringPreferencesKey("INSTANCE_COLOR")
             val SEARCH_BY_USERNAME = booleanPreferencesKey("SEARCH_BY_USERNAME")
             val USE_STRICT_URL_MATCHING = booleanPreferencesKey("USE_STRICT_URL_MATCHING")
+            val SEARCH_IN_CUSTOM_FIELDS = booleanPreferencesKey("SEARCH_IN_CUSTOM_FIELDS")
             val ORDER_BY = stringPreferencesKey("ORDER_BY")
             val SHOW_OTP_TAB = booleanPreferencesKey("SHOW_OTP_TAB")
             val AUTOFILL_IGNORED_PACKAGES = stringSetPreferencesKey("AUTOFILL_IGNORED_PACKAGES")

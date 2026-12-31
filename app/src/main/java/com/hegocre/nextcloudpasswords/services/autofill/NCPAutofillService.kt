@@ -47,6 +47,7 @@ class NCPAutofillService : AutofillService() {
     
     val orderBy by lazy { preferencesManager.getOrderBy() }
     val strictUrlMatching by lazy { preferencesManager.getUseStrictUrlMatching() }
+    val searchInCustomFields by lazy { preferencesManager.getSearchInCustomFields() }
 
     private lateinit var decryptedPasswordsState: StateFlow<ListDecryptionStateNonNullable<Password>>
 
@@ -172,7 +173,7 @@ class NCPAutofillService : AutofillService() {
         val currentState = decryptedPasswordsState.first { !it.isLoading }
 
         val filteredList = currentState.decryptedList.filter {
-            !it.hidden && !it.trashed && it.matches(searchHint, strictUrlMatching.first())
+            !it.hidden && !it.trashed && it.matches(searchHint, strictUrlMatching.first(), searchInCustomFields.first())
         }.let { list ->
             when (orderBy.first()) {
                 PreferencesManager.ORDER_BY_TITLE_DESCENDING -> list.sortedByDescending { it.label.lowercase() }

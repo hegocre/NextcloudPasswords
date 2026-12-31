@@ -187,6 +187,19 @@ fun NCPSettingsScreen(
                         title = { Text(stringResource(R.string.search_by_username_preference_title)) },
                         subtitle = { Text(stringResource(R.string.search_by_username_preference_subtitle)) }
                     )
+
+                    val searchInCustomFields by preferencesManager.getSearchInCustomFields()
+                        .collectAsState(initial = false, context = Dispatchers.IO)
+                    SwitchPreference(
+                        checked = searchInCustomFields,
+                        onCheckedChange = { checked ->
+                            scope.launch(Dispatchers.IO) {
+                                preferencesManager.setSearchInCustomFields(checked)
+                            }
+                        },
+                        title = { Text(text = stringResource(R.string.search_in_custom_fields_preference_title)) },
+                        subtitle = { Text(text = stringResource(R.string.search_in_custom_fields_preference_subtitle)) }
+                    )
                 }
 
                 PreferencesCategory(title = { Text(text = stringResource(id = R.string.preferences_category_appearance)) }) {

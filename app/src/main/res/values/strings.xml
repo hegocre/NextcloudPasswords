@@ -211,4 +211,6 @@
     <string name="error_could_not_update_share">Could not update share</string>
     <string name="message_delete_share_with">Are you sure you want to delete the share with %1$s?</string>
     <string name="password_shared_null_placeholder">a user</string>
+    <string name="search_in_custom_fields_preference_title">Search URLs in custom fields</string>
+    <string name="search_in_custom_fields_preference_subtitle">Search for matches in URLs defined as custom fields</string>
 </resources>
