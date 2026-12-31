@@ -321,7 +321,9 @@ class NCPAutofillService : AutofillService() {
                         AutofillData.ChoosePwd(
                             searchHint,
                             helper.structures,
-                            passwordOnly = kind == DatasetKind.PASSWORD_FIELD
+                            passwordOnly = kind == DatasetKind.PASSWORD_FIELD,
+                            // Not known yet if some passwords are still encrypted
+                            nothingMatched = passwords.isEmpty() && !needsAppForMasterPassword
                         )
                     ),
                     false,

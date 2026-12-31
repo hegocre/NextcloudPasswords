@@ -40,8 +40,13 @@ sealed class AutofillData : Parcelable {
     data class ChoosePwd(
         val searchHint: String, 
         override val structures: List<AssistStructure>,
-        override val passwordOnly: Boolean = false
-    ) : AutofillData(), IsAutofill
+        override val passwordOnly: Boolean = false,
+        val nothingMatched: Boolean = false
+    ) : AutofillData(), IsAutofill {
+        /** Starts empty if nothing matched, so that the list shows all passwords. */
+        val searchQuery: String
+            get() = if (nothingMatched) "" else searchHint
+    }
 
     @Parcelize
     data class SaveAutofill(
