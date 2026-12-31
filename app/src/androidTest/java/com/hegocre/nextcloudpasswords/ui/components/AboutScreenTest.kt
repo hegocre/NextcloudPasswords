@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
@@ -44,6 +45,10 @@ class AboutScreenTest {
     fun showsAboutTitleAndAppName() {
         setAboutScreen()
 
+        composeTestRule.waitUntil(timeoutMillis = 5_000) {
+            composeTestRule.onAllNodesWithText(context.getString(R.string.screen_about))
+                .fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithText(context.getString(R.string.screen_about))
             .assertIsDisplayed()
         composeTestRule.onNodeWithText(context.getString(R.string.app_name))
