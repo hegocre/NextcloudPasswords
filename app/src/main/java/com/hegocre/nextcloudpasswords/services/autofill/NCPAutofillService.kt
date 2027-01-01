@@ -103,8 +103,7 @@ class NCPAutofillService : AutofillService() {
                 val response = withContext(Dispatchers.Default) {
                     processFillRequest(request)
                 }
-                if (response != null) callback.onSuccess(response) 
-                else callback.onFailure("Could not complete fill request")
+                callback.onSuccess(response)
             } catch (e: CancellationException) {
                 throw e 
             } catch (e: Throwable) {
@@ -121,6 +120,14 @@ class NCPAutofillService : AutofillService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             serviceScope.launch {
                 try {
+                    if (Build.VERSION.SDK_INT >= 30 && request.clientState?.containsKey(ProfileSave.IDS) == true) {
+                        val pkg = request.fillContexts.lastOrNull()?.structure?.activityComponent?.packageName
+                        val review = if (pkg != null && preferencesManager.getOfferCredentialSaving() &&
+                            pkg !in preferencesManager.getAutofillIgnoredPackages().first())
+                            ProfileSave.review(this@NCPAutofillService, request) else null
+                        if (review != null) callback.onSuccess(review) else callback.onSuccess()
+                        return@launch
+                    }
                     val intent: IntentSender? = withContext(Dispatchers.Default) {
                         processSaveRequest(request)
                     }
@@ -129,7 +136,7 @@ class NCPAutofillService : AutofillService() {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Throwable) {
-                    callback.onFailure("Error handling save request: ${e.message}")
+                    callback.onFailure("Error handling save request")
                 }
             }
         } else {
@@ -138,10 +145,6 @@ class NCPAutofillService : AutofillService() {
     }
 
     private suspend fun processFillRequest(request: FillRequest): FillResponse? {
-        loginException?.let { 
-            throw it 
-        }
-
         Log.d(TAG, "Processing fill request with ${request.fillContexts.size} contexts")
         if (request.fillContexts.isEmpty())
             return null
@@ -152,11 +155,28 @@ class NCPAutofillService : AutofillService() {
         // Do not autofill this application
         if (helper.packageName == packageName) return null
 
+        val forms = if (Build.VERSION.SDK_INT >= 30)
+            ProfileForm.collect(this, helper.structures.single()) else emptyList()
+        val builder = FillResponse.Builder()
+        val profileSave = forms.isNotEmpty() && helper.passwordAutofillData.isEmpty()
+        if (Build.VERSION.SDK_INT >= 30 && forms.isNotEmpty()) {
+            val spec = if (preferencesManager.getUseInlineAutofill())
+                request.inlineSuggestionsRequest?.inlinePresentationSpecs?.firstOrNull() else null
+            forms.forEach { builder.addDataset(it.suggestion(this, spec)) }
+            if (profileSave && preferencesManager.getOfferCredentialSaving())
+                ProfileSave.attach(this, builder, forms)
+            // Do not propose logins for a checkout just because it has an email or phone.
+            if (loginException != null || !userController.isLoggedIn ||
+                (profileSave && (helper.usernameAutofillData.isEmpty() ||
+                    forms.any { form -> form.targets.any { it.field != ProfileAutofillField.EMAIL } })))
+                return builder.build()
+        }
         if (helper.usernameAutofillData.isEmpty() && helper.passwordAutofillData.isEmpty()) {
             Log.e(TAG, "No username or password fields detected, cannot autofill")
             return null
         }
 
+        loginException?.let { throw it }
         // Check Login Status
         try {
             userController.getServer()
@@ -200,7 +220,7 @@ class NCPAutofillService : AutofillService() {
             searchHint,
             needsAuth,
             needsAppForMasterPassword,
-            candidateUsername 
+            candidateUsername, builder, profileSave
         )
     }
 
@@ -211,14 +231,15 @@ class NCPAutofillService : AutofillService() {
         searchHint: String,
         needsAuth: Boolean,
         needsAppForMasterPassword: Boolean,
-        candidateUsername: String?
+        candidateUsername: String?,
+        builder: FillResponse.Builder, profileSave: Boolean
     ): FillResponse {
         Log.d(TAG, "Building FillResponse, needsAuth: $needsAuth")
-        val builder = FillResponse.Builder()
+
         val useInline = preferencesManager.getUseInlineAutofill()
         
         val inlinePresentationSpec = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && useInline) {
-            request.inlineSuggestionsRequest?.inlinePresentationSpecs?.first()
+            request.inlineSuggestionsRequest?.inlinePresentationSpecs?.firstOrNull()
         } else null
 
         if (!needsAppForMasterPassword) {
@@ -306,7 +327,7 @@ class NCPAutofillService : AutofillService() {
         Log.d(TAG, "Button to conclude in app added to FillResponse")
         
         // set Save Info, with an optional bundle if delaying the save
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && PreferencesManager.getInstance(this).getOfferCredentialSaving()) {
+        if (!profileSave && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && PreferencesManager.getInstance(this).getOfferCredentialSaving()) {
             AutofillHelper.buildSaveInfo(helper, searchHint)?.let { pair ->
                 builder.setSaveInfo(pair.first) 
                 pair.second?.let { bundle ->

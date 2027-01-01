@@ -5,6 +5,7 @@
     android:supportsInlineSuggestions="true"
     tools:targetApi="r">
 
+    <!-- Stable Chrome and Brave supply native virtual form IDs. Compatibility mode races them. -->
     <compatibility-package
         android:name="alook.browser"
         android:maxLongVersionCode="10000000000" />
@@ -21,9 +22,6 @@
         android:name="com.android.browser"
         android:maxLongVersionCode="10000000000" />
     <compatibility-package
-        android:name="com.android.chrome"
-        android:maxLongVersionCode="10000000000" />
-    <compatibility-package
         android:name="com.android.htmlviewer"
         android:maxLongVersionCode="10000000000" />
     <compatibility-package
@@ -31,9 +29,6 @@
         android:maxLongVersionCode="10000000000" />
     <compatibility-package
         android:name="com.avg.android.secure.browser"
-        android:maxLongVersionCode="10000000000" />
-    <compatibility-package
-        android:name="com.brave.browser"
         android:maxLongVersionCode="10000000000" />
     <compatibility-package
         android:name="com.brave.browser_beta"
