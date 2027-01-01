@@ -17,6 +17,12 @@ data class SaveData(
 sealed class AutofillData : Parcelable {
     interface IsAutofill {
         val structures: List<AssistStructure>
+
+        /**
+         * Fill only the password fields. Set when the suggestion was picked on the password
+         * field, so that a username the user has already typed stays as it is.
+         */
+        val passwordOnly: Boolean
     }
 
     interface IsSave {
@@ -26,20 +32,28 @@ sealed class AutofillData : Parcelable {
     @Parcelize
     data class FromId(
         val id: String, 
-        override val structures: List<AssistStructure>
+        override val structures: List<AssistStructure>,
+        override val passwordOnly: Boolean = false
     ) : AutofillData(), IsAutofill
 
     @Parcelize
     data class ChoosePwd(
         val searchHint: String, 
-        override val structures: List<AssistStructure>
-    ) : AutofillData(), IsAutofill
+        override val structures: List<AssistStructure>,
+        override val passwordOnly: Boolean = false,
+        val nothingMatched: Boolean = false
+    ) : AutofillData(), IsAutofill {
+        /** Starts empty if nothing matched, so that the list shows all passwords. */
+        val searchQuery: String
+            get() = if (nothingMatched) "" else searchHint
+    }
 
     @Parcelize
     data class SaveAutofill(
         val searchHint: String,
         override val saveData: SaveData,
         override val structures: List<AssistStructure>, 
+        override val passwordOnly: Boolean = false
     ) : AutofillData(), IsAutofill, IsSave
 
     @Parcelize

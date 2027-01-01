@@ -23,6 +23,7 @@ import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.ApiController
 import com.hegocre.nextcloudpasswords.data.user.UserController
 import com.hegocre.nextcloudpasswords.services.autofill.AutofillHelper
+import com.hegocre.nextcloudpasswords.services.autofill.DatasetKind
 import com.hegocre.nextcloudpasswords.services.autofill.NCPAutofillService
 import com.hegocre.nextcloudpasswords.services.autofill.AssistStructureParser
 import com.hegocre.nextcloudpasswords.ui.components.NCPAppLockWrapper
@@ -84,7 +85,7 @@ class MainActivity : FragmentActivity() {
                                 label = label, 
                                 username = username, 
                                 password = password
-                            ), autofillData.structures)
+                            ), autofillData.structures, autofillData.passwordOnly)
                         }
                     else -> null    
                 }
@@ -161,7 +162,8 @@ class MainActivity : FragmentActivity() {
     @RequiresApi(Build.VERSION_CODES.O)
     private fun autofillReply(
         password: PasswordAutofillData,
-        structures: List<AssistStructure>
+        structures: List<AssistStructure>,
+        passwordOnly: Boolean
     ) {
         try {
             val dataset = AutofillHelper.buildDataset(
@@ -170,11 +172,18 @@ class MainActivity : FragmentActivity() {
                 null,
                 password,
                 null,
-                false
+                false,
+                kind = if (passwordOnly) DatasetKind.PASSWORD_FIELD else DatasetKind.BOTH
             )
 
             val replyIntent = Intent().apply {
                 putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, dataset)
+                // Use the returned dataset only once. Otherwise Android stores it in place of the
+                // locked dataset. It has no inline presentation, so the keyboard stops suggesting
+                // the entry once the field is cleared.
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET, true)
+                }
             }
 
             setResult(RESULT_OK, replyIntent)

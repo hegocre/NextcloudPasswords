@@ -126,7 +126,7 @@ fun NextcloudPasswordsApp(
     )
     val searchQueryState = rememberTextFieldState(
         when (autofillData) {
-            is AutofillData.ChoosePwd -> autofillData.searchHint
+            is AutofillData.ChoosePwd -> autofillData.searchQuery
             is AutofillData.SaveAutofill -> autofillData.searchHint
             is AutofillData.Save -> autofillData.searchHint
             else -> ""

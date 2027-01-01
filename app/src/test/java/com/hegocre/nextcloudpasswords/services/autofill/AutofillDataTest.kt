@@ -53,6 +53,19 @@ class AutofillDataTest {
     }
 
     @Test
+    fun choosePwd_searchStartsWithHint() {
+        val data = AutofillData.ChoosePwd(searchHint = "search", structures = emptyList())
+        assertEquals("search", data.searchQuery)
+    }
+
+    @Test
+    fun choosePwd_searchStartsEmptyIfNothingMatched() {
+        val data = AutofillData.ChoosePwd(searchHint = "search", structures = emptyList(), nothingMatched = true)
+        assertEquals("", data.searchQuery)
+        assertEquals("search", data.searchHint)
+    }
+
+    @Test
     fun autofillData_saveAutofill_isAutofillReturnsTrue_isSaveReturnsTrue() {
         val saveData = SaveData("label", "user", "pass", "url")
         val data = AutofillData.SaveAutofill(searchHint = "hint", saveData = saveData, structures = emptyList())

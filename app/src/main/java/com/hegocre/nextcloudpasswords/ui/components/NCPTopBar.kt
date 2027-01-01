@@ -63,6 +63,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentDataType
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
@@ -72,6 +73,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDataType
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -194,7 +197,12 @@ fun SearchPillAppBar(
                 textFieldState = searchQueryState,
                 searchBarState = searchBarState,
                 onSearch = { keyboardController?.hide() },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // Not a field for autofill. Focusing it would start an autofill session of this
+                    // screen, which makes the keyboard drop the inline suggestions of the app that
+                    // asked for autofill.
+                    .semantics { contentDataType = ContentDataType.None },
                 placeholder = {
                     Text(text = placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 },
