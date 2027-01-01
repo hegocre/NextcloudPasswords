@@ -1,0 +1,1 @@
+- Millorat el comportament del bloqueig de l'aplicació (@MiMoHo)

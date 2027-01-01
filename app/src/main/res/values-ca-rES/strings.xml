@@ -189,4 +189,27 @@
     <string name="action_restore">Restaurar</string>
     <string name="error_could_not_delete_password">No s\'ha pogut eliminar la contrasenya</string>
     <string name="error_could_not_restore_password">No s\'ha pogut restaurar la contrasenya</string>
+    <string name="label_share">Compartir</string>
+    <string name="password_shared_by">Aquesta contrasenya t\'ha estat compartida per %1$s.</string>
+    <string name="password_attr_shared">Compartida</string>
+    <string name="action_share_password">Compartir contrasenya</string>
+    <string name="action_edit_share">Editar compartició</string>
+    <string name="action_create_share">Crear compartició</string>
+    <string name="action_delete_share">Eliminar compartició</string>
+    <string name="action_share_add_recipients">Afegir receptors</string>
+    <string name="title_edit_share_with">Editar compartició amb %1$s</string>
+    <string name="title_create_share_with">Crear compartició amb %1$s</string>
+    <string name="title_delete_share_with">Eliminar compartició amb %1$s</string>
+    <string name="share_password_end_to_end_will_be_disabled">L\'encriptació d\'extrem a extrem es desactivarà per aquesta contrasenya si es comparteix</string>
+    <string name="password_item_not_shared">Contrasenya no compartida</string>
+    <string name="share_option_can_edit">Pot editar</string>
+    <string name="share_option_can_reshare">Pot compartir</string>
+    <string name="share_option_expiration_date">Data d\'expiració</string>
+    <string name="error_invalid_date_format">Format de data invàlid (%1$s)</string>
+    <string name="error_date_must_be_in_future">La data ha de ser en el futur</string>
+    <string name="error_could_not_delete_share">No s\'ha pogut eliminar la compartició</string>
+    <string name="error_could_not_create_share">No s\'ha pogut crear la compartició</string>
+    <string name="error_could_not_update_share">No s\'ha pogut actualitzar la compartició</string>
+    <string name="message_delete_share_with">Segur que voleu eliminar la compartició amb %1$s?</string>
+    <string name="password_shared_null_placeholder">un usuari</string>
 </resources>

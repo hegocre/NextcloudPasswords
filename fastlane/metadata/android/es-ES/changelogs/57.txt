@@ -1,0 +1,6 @@
+- Aplicación rediseñada para seguir las guías de diseño de Material 3 Expressive (@oto-macenauer)
+- Añadida opción para excluir aplicaciones del autocompletado (@pschu13r)
+- Implementado soporte para contraseñas en la papelera
+- Añadida pestaña del autentificador para encontrar rápidamente los códigos 2FA
+- Grandes mejoras de rendimiento y soluciones de errores
+- Traducciones automáticas a más de 25+ idiomas incluidas (por favor, reporten cualquier error)

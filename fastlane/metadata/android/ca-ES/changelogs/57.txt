@@ -1,0 +1,6 @@
+- Aplicació redissenyada per seguir les guies de disseny de Material 3 Expressive (@oto-macenauer)
+- Afegida l'opció d'excloure aplicacions de l'autocompletat (@pschu13r)
+- Implementat suport per contrasenyes eliminades
+- Afegida pestanya de l'autenticador per trobar ràpidament els codis 2FA
+- Grans millores de rendiment i solucions d'errors
+- Traduccions automàtiques a més de 25+ idiomes incloses (si us plau, reporteu qualsevol error)
