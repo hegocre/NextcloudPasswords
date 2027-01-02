@@ -27,7 +27,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,6 +46,7 @@ import com.hegocre.nextcloudpasswords.utils.security.showBiometricPrompt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.withContext
 
 @Composable
@@ -93,8 +93,8 @@ fun NCPSettingsScreen(
             ) {
                 PreferencesCategory(title = { Text(stringResource(R.string.preferences_category_general)) }) {
                     val selectedScreen by preferencesManager.getStartScreen()
-                        .collectAsState(
-                            initial = NCPScreen.Passwords.name,
+                        .collectAsStateWithLifecycle(
+                            initialValue = NCPScreen.Passwords.name,
                             context = Dispatchers.IO
                         )
 
@@ -116,7 +116,7 @@ fun NCPSettingsScreen(
                     )
 
                     val orderBy by preferencesManager.getOrderBy()
-                        .collectAsState(initial = PreferencesManager.ORDER_BY_TITLE_ASCENDING, context = Dispatchers.IO)
+                        .collectAsStateWithLifecycle(initialValue = PreferencesManager.ORDER_BY_TITLE_ASCENDING, context = Dispatchers.IO)
                     val orderByOptions = mapOf(
                         PreferencesManager.ORDER_BY_TITLE_ASCENDING to stringResource(R.string.preference_order_by_title_asc),
                         PreferencesManager.ORDER_BY_TITLE_DESCENDING to stringResource(R.string.preference_order_by_title_desc),
@@ -135,7 +135,7 @@ fun NCPSettingsScreen(
                     )
 
                     val showIcons by preferencesManager.getShowIcons()
-                        .collectAsState(initial = false, context = Dispatchers.IO)
+                        .collectAsStateWithLifecycle(initialValue = false, context = Dispatchers.IO)
                     SwitchPreference(
                         checked = showIcons,
                         onCheckedChange = { show ->
@@ -148,7 +148,7 @@ fun NCPSettingsScreen(
                     )
 
                     val showOTPTab by preferencesManager.getShowOTPTab()
-                        .collectAsState(initial = false, context = Dispatchers.IO)
+                        .collectAsStateWithLifecycle(initialValue = false, context = Dispatchers.IO)
                     SwitchPreference(
                         checked = showOTPTab,
                         onCheckedChange = { show ->
@@ -163,7 +163,7 @@ fun NCPSettingsScreen(
 
                 PreferencesCategory(title = { Text(stringResource(R.string.preferences_category_search)) }) {
                     val useStringUrlMatching by preferencesManager.getUseStrictUrlMatching()
-                        .collectAsState(initial = true, context = Dispatchers.IO)
+                        .collectAsStateWithLifecycle(initialValue = true, context = Dispatchers.IO)
                     SwitchPreference(
                         checked = useStringUrlMatching,
                         onCheckedChange = { useStrict ->
@@ -176,7 +176,7 @@ fun NCPSettingsScreen(
                     )
 
                     val searchByUsername by preferencesManager.getSearchByUsername()
-                        .collectAsState(initial = true, context = Dispatchers.IO)
+                        .collectAsStateWithLifecycle(initialValue = true, context = Dispatchers.IO)
                     SwitchPreference(
                         checked = searchByUsername,
                         onCheckedChange = { search ->
@@ -189,7 +189,7 @@ fun NCPSettingsScreen(
                     )
 
                     val searchInCustomFields by preferencesManager.getSearchInCustomFields()
-                        .collectAsState(initial = false, context = Dispatchers.IO)
+                        .collectAsStateWithLifecycle(initialValue = false, context = Dispatchers.IO)
                     SwitchPreference(
                         checked = searchInCustomFields,
                         onCheckedChange = { checked ->
@@ -204,11 +204,11 @@ fun NCPSettingsScreen(
 
                 PreferencesCategory(title = { Text(text = stringResource(id = R.string.preferences_category_appearance)) }) {
                     val appTheme by preferencesManager.getAppTheme()
-                        .collectAsState(initial = NCPTheme.SYSTEM)
+                        .collectAsStateWithLifecycle(initialValue = NCPTheme.SYSTEM)
                     val useNextcloudInstanceColor by preferencesManager.getUseInstanceColor()
-                        .collectAsState(initial = false)
+                        .collectAsStateWithLifecycle(initialValue = false)
                     val useSystemDynamicColor by preferencesManager.getUseSystemDynamicColor()
-                        .collectAsState(initial = false)
+                        .collectAsStateWithLifecycle(initialValue = false)
                     val themes = mapOf(
                         NCPTheme.SYSTEM to stringResource(id = R.string.app_theme_system),
                         NCPTheme.LIGHT to stringResource(id = R.string.app_theme_light),
@@ -255,9 +255,9 @@ fun NCPSettingsScreen(
 
                 PreferencesCategory(title = { Text(text = stringResource(id = R.string.preferences_category_security)) }) {
                     val hasAppLock by preferencesManager.getHasAppLock()
-                        .collectAsState(false)
+                        .collectAsStateWithLifecycle(false)
                     val hasBiometricAppLock by preferencesManager
-                        .getHasBiometricAppLock().collectAsState(false)
+                        .getHasBiometricAppLock().collectAsStateWithLifecycle(false)
                     val canUseBiometrics = remember {
                         BiometricManager.from(context)
                             .canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
@@ -471,7 +471,7 @@ fun NCPSettingsScreen(
                         }
 
                         val ignoredPackages by preferencesManager.getAutofillIgnoredPackages()
-                            .collectAsState(initial = emptySet())
+                            .collectAsStateWithLifecycle(initialValue = emptySet())
                         var showIgnoredAppsDialog by rememberSaveable { mutableStateOf(false) }
                         Preference(
                             onClick = { showIgnoredAppsDialog = true },

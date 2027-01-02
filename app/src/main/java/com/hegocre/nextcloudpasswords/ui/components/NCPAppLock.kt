@@ -34,7 +34,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
 import com.hegocre.nextcloudpasswords.ui.theme.NextcloudPasswordsTheme
@@ -91,8 +91,8 @@ fun NCPAppLockWrapper(
     val context = LocalContext.current
     val appLockHelper = remember { AppLockHelper.getInstance(context) }
     val hasAppLock by PreferencesManager.getInstance(context).getHasAppLock()
-        .collectAsState(null)
-    val isLocked by appLockHelper.isLocked.collectAsState()
+        .collectAsStateWithLifecycle(null)
+    val isLocked by appLockHelper.isLocked.collectAsStateWithLifecycle()
 
     hasAppLock?.let { hasAppLock ->
         val shouldLock = hasAppLock && isLocked
@@ -156,8 +156,8 @@ fun NextcloudPasswordsAppLock(
 
     val context = LocalContext.current
     val hasBiometricAppLock by if (isPreview) remember { mutableStateOf(true) }
-    else PreferencesManager.getInstance(context).getHasBiometricAppLock().collectAsState(
-        initial = false
+    else PreferencesManager.getInstance(context).getHasBiometricAppLock().collectAsStateWithLifecycle(
+        initialValue = false
     )
     val canAuthenticateBiometric = if (isPreview) remember { true }
     else remember {

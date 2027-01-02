@@ -58,7 +58,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -83,6 +82,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import com.hegocre.nextcloudpasswords.R
 import com.hegocre.nextcloudpasswords.api.FoldersApi
@@ -122,15 +122,15 @@ fun PasswordDetailsHost(
 ) {
     val context = LocalContext.current
 
-    val passwordsDecryptionState by passwordsViewModel.passwords.collectAsState()
-    val folderDecryptionState by passwordsViewModel.folders.collectAsState()
+    val passwordsDecryptionState by passwordsViewModel.passwords.collectAsStateWithLifecycle()
+    val folderDecryptionState by passwordsViewModel.folders.collectAsStateWithLifecycle()
     if (passwordsDecryptionState.isLoading || folderDecryptionState.isLoading) return
 
-    val visiblePasswordId by passwordsViewModel.visiblePassword.collectAsState()
+    val visiblePasswordId by passwordsViewModel.visiblePassword.collectAsStateWithLifecycle()
     val passwords = passwordsDecryptionState.decryptedList
     val folders = folderDecryptionState.decryptedList
-    val shares by passwordsViewModel.shares.collectAsState()
-    val serverSettings by passwordsViewModel.serverSettings.collectAsState()
+    val shares by passwordsViewModel.shares.collectAsStateWithLifecycle()
+    val serverSettings by passwordsViewModel.serverSettings.collectAsStateWithLifecycle()
 
     val foundPassword = remember(passwords, visiblePasswordId) {
         passwords.find { it.id == visiblePasswordId }

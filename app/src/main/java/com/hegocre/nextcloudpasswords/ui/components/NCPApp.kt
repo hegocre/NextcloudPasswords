@@ -42,7 +42,6 @@ import androidx.compose.material3.rememberSearchBarState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +56,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.hegocre.nextcloudpasswords.R
@@ -84,7 +84,7 @@ fun NextcloudPasswordsApp(
     val context = LocalContext.current
 
     val showOTPTab by PreferencesManager.getInstance(context).getShowOTPTab()
-        .collectAsState(false, context = Dispatchers.IO)
+        .collectAsStateWithLifecycle(initialValue = false, context = Dispatchers.IO)
 
     val navController = rememberNavController()
     val backstackEntry = navController.currentBackStackEntryAsState()
@@ -92,24 +92,24 @@ fun NextcloudPasswordsApp(
         backstackEntry.value?.destination?.route
     )
 
-    val keychain by passwordsViewModel.csEv1Keychain.collectAsState()
-    val serverSettings by passwordsViewModel.serverSettings.collectAsState()
+    val keychain by passwordsViewModel.csEv1Keychain.collectAsStateWithLifecycle()
+    val serverSettings by passwordsViewModel.serverSettings.collectAsStateWithLifecycle()
 
     val modalSheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded)
     )
 
-    val needsMasterPassword by passwordsViewModel.needsMasterPassword.collectAsState()
-    val masterPasswordInvalid by passwordsViewModel.masterPasswordInvalid.collectAsState()
+    val needsMasterPassword by passwordsViewModel.needsMasterPassword.collectAsStateWithLifecycle()
+    val masterPasswordInvalid by passwordsViewModel.masterPasswordInvalid.collectAsStateWithLifecycle()
 
-    val sessionOpen by passwordsViewModel.sessionOpen.collectAsState()
-    val showSessionOpenError by passwordsViewModel.showSessionOpenError.collectAsState()
-    val isRefreshing by passwordsViewModel.isRefreshing.collectAsState()
+    val sessionOpen by passwordsViewModel.sessionOpen.collectAsStateWithLifecycle()
+    val showSessionOpenError by passwordsViewModel.showSessionOpenError.collectAsStateWithLifecycle()
+    val isRefreshing by passwordsViewModel.isRefreshing.collectAsStateWithLifecycle()
 
     var showLogOutDialog by rememberSaveable { mutableStateOf(false) }
 
-    val showLocalNetworkAccessDialog by passwordsViewModel.showLocalNetworkAccessDialog.collectAsState()
+    val showLocalNetworkAccessDialog by passwordsViewModel.showLocalNetworkAccessDialog.collectAsStateWithLifecycle()
     val localNetworkPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { isGranted ->
@@ -214,10 +214,10 @@ fun NextcloudPasswordsApp(
                     topBar = {
                         if (autofillData == null || autofillData is AutofillData.ChoosePwd) {
                             if (currentScreen != NCPScreen.PasswordEdit && currentScreen != NCPScreen.FolderEdit && currentScreen != NCPScreen.TrashedPasswords) {
-                                val passwordCounts by passwordsViewModel.passwordCounts.collectAsState()
+                                val passwordCounts by passwordsViewModel.passwordCounts.collectAsStateWithLifecycle()
                                 val currentFolderId = backstackEntry.value?.arguments?.getString("folder_uuid")
                                     ?: FoldersApi.DEFAULT_FOLDER_UUID
-                                val folders by passwordsViewModel.folders.collectAsState()
+                                val folders by passwordsViewModel.folders.collectAsStateWithLifecycle()
                                 val currentFolder = remember(currentFolderId, folders.decryptedList) {
                                     folders.decryptedList.find { it.id == currentFolderId }
                                 }

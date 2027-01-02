@@ -20,7 +20,6 @@ import androidx.compose.material3.SheetState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
@@ -32,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -82,17 +82,19 @@ fun NCPNavHost(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
 
-    val passwordsDecryptionState by passwordsViewModel.passwords.collectAsState()
+    val preferencesManager = remember(context) { PreferencesManager.getInstance(context) }
+
+    val passwordsDecryptionState by passwordsViewModel.passwords.collectAsStateWithLifecycle()
     val passwords = passwordsDecryptionState.decryptedList
-    val foldersDecryptionState by passwordsViewModel.folders.collectAsState()
+    val foldersDecryptionState by passwordsViewModel.folders.collectAsStateWithLifecycle()
     val folders = foldersDecryptionState.decryptedList
-    val passwordCounts by passwordsViewModel.passwordCounts.collectAsState()
-    val vaultLists by passwordsViewModel.vaultLists.collectAsState()
-    val keychain by passwordsViewModel.csEv1Keychain.collectAsState()
-    val isRefreshing by passwordsViewModel.isRefreshing.collectAsState()
-    val isUpdating by passwordsViewModel.isUpdating.collectAsState()
-    val serverSettings by passwordsViewModel.serverSettings.collectAsState()
-    val sessionOpen by passwordsViewModel.sessionOpen.collectAsState()
+    val passwordCounts by passwordsViewModel.passwordCounts.collectAsStateWithLifecycle()
+    val vaultLists by passwordsViewModel.vaultLists.collectAsStateWithLifecycle()
+    val keychain by passwordsViewModel.csEv1Keychain.collectAsStateWithLifecycle()
+    val isRefreshing by passwordsViewModel.isRefreshing.collectAsStateWithLifecycle()
+    val isUpdating by passwordsViewModel.isUpdating.collectAsStateWithLifecycle()
+    val serverSettings by passwordsViewModel.serverSettings.collectAsStateWithLifecycle()
+    val sessionOpen by passwordsViewModel.sessionOpen.collectAsStateWithLifecycle()
 
     val filteredPasswordList = vaultLists.passwords
     val filteredFavoritePasswords = vaultLists.favorites
@@ -113,7 +115,7 @@ fun NCPNavHost(
         { password ->
             when (autofillData) {
                 is AutofillData.ChoosePwd if replyAutofill != null -> {
-                    if (PreferencesManager.getInstance(context).getCopyOTPOnAutofill()) {
+                    if (preferencesManager.getCopyOTPOnAutofill()) {
                         val otp = password.getOTP()
                         if (otp.second != null) {
                             otp.first?.let { otpCode ->
@@ -145,7 +147,7 @@ fun NCPNavHost(
     var userStartDestination by rememberSaveable { mutableStateOf<String?>(null) }
     LaunchedEffect(Unit) {
         if (userStartDestination == null) {
-            userStartDestination = PreferencesManager.getInstance(context).getStartScreen().first()
+            userStartDestination = preferencesManager.getStartScreen().first()
         }
     }
     val loadedStartDestination = userStartDestination
@@ -159,8 +161,8 @@ fun NCPNavHost(
         if (autofillData != null) NCPScreen.Passwords.name else loadedStartDestination
     }
 
-    val shouldShowIcon by PreferencesManager.getInstance(context).getShowIcons()
-        .collectAsState(initial = false, context = Dispatchers.IO)
+    val shouldShowIcon by preferencesManager.getShowIcons()
+        .collectAsStateWithLifecycle(initialValue = false, context = Dispatchers.IO)
     
     NavHost(
         navController = navController,
@@ -201,8 +203,7 @@ fun NCPNavHost(
                                                             .awaitUnlocked()
                                                     }
                                                 ) {
-                                                    if (PreferencesManager.getInstance(context)
-                                                            .getCopyOTPOnAutofill()
+                                                    if (preferencesManager.getCopyOTPOnAutofill()
                                                     ) {
                                                         val otp = it.getOTP()
                                                         if (otp.second != null) {

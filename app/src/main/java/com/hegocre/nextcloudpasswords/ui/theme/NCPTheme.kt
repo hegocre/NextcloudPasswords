@@ -12,7 +12,6 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
@@ -22,6 +21,7 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.LocalView
 import androidx.core.graphics.toColorInt
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hegocre.nextcloudpasswords.preferences.PreferencesManager
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
@@ -52,7 +52,7 @@ fun NextcloudPasswordsTheme(
         val preferencesManager = remember(context) { PreferencesManager.getInstance(context) }
         val themePrefs by remember(preferencesManager) {
             preferencesManager.getThemePreferences()
-        }.collectAsState(initial = preferencesManager.cachedThemePreferences)
+        }.collectAsStateWithLifecycle(initialValue = preferencesManager.cachedThemePreferences)
 
         val loadedPrefs = themePrefs ?: return
 
